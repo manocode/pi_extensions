@@ -1,0 +1,22 @@
+{
+  "name": "@pi-extensions/subagents",
+  "version": "0.1.0",
+  "description": "Pi extension for managing and calling specialized sub-agents",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "keywords": [
+    "pi-package"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "test": "echo \"No tests yet\""
+  },
+  "dependencies": {
+    "@earendil-works/pi-coding-agent": "^1.7.0",
+    "typebox": "^0.34.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.0.0"
+  }
+}
