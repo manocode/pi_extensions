@@ -2,10 +2,18 @@ import { createAgentSession } from "@earendil-works/pi-coding-agent";
 import type { ISubAgentExecutor } from "../domain/sub-agent-executor.js";
 
 export class PiSubAgentExecutor implements ISubAgentExecutor {
-  constructor(private readonly cwd: string) {}
+  constructor(
+    private readonly cwd: string,
+    private readonly model?: string,
+    private readonly provider?: string
+  ) {}
 
   async execute(agent: { name: string, description: string, context: string }, task: string): Promise<string> {
-    const { session } = await createAgentSession({ cwd: this.cwd });
+    console.log(`[subagent-executor] Creating session with cwd: ${this.cwd}`);
+    const { session } = await createAgentSession({ 
+      cwd: this.cwd,
+      model: this.model as any,
+    });
     
     try {
       const systemPrompt = `You are the ${agent.name} sub-agent.

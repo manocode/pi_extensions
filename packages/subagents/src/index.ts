@@ -18,7 +18,10 @@ export default function (pi: ExtensionAPI) {
       console.log(`[subagents] Calling sub-agent: ${params.type} with task: ${params.task}`);
       const cwd = (ctx as any).cwd || process.cwd();
       const repo = new FileSubAgentRepository(join(cwd, ".pi", "subagents"));
-      const executor = new PiSubAgentExecutor(cwd);
+      
+      // Try to extract the current model from context to ensure sub-agent uses the same one
+      const currentModel = (ctx as any).model || (ctx as any).modelId;
+      const executor = new PiSubAgentExecutor(cwd, currentModel);
       const service = new SubAgentService(repo, executor);
 
       try {
@@ -46,7 +49,9 @@ export default function (pi: ExtensionAPI) {
     async execute(_toolCallId, _params, _signal, _onUpdate, ctx) {
       const cwd = (ctx as any).cwd || process.cwd();
       const repo = new FileSubAgentRepository(join(cwd, ".pi", "subagents"));
-      const service = new SubAgentService(repo, new PiSubAgentExecutor(cwd));
+      
+      const currentModel = (ctx as any).model || (ctx as any).modelId;
+      const service = new SubAgentService(repo, new PiSubAgentExecutor(cwd, currentModel));
 
       try {
         const list = await service.listSubAgents();
