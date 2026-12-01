@@ -2,26 +2,33 @@ import { createAgentSession } from "@earendil-works/pi-coding-agent";
 import type { ISubAgentExecutor } from "../domain/sub-agent-executor.js";
 
 export class PiSubAgentExecutor implements ISubAgentExecutor {
+  constructor(private readonly cwd: string) {}
+
   async execute(agent: { name: string, description: string, context: string }, task: string): Promise<string> {
-    const { session } = await createAgentSession();
+    const { session } = await createAgentSession({ cwd: this.cwd });
     
     try {
-      // Set the system prompt to define the sub-agent persona
       const systemPrompt = `You are the ${agent.name} sub-agent.
 Description: ${agent.description}
 Context: ${agent.context}
 
 Solve the following task carefully.`;
       
-      // We can't easily set systemPrompt on a session created via createAgentSession 
-      // unless we pass it in options? 
-      // According to SDK docs: "session.systemPrompt is read-only".
-      // But maybe we can include it in the first prompt or use a different method.
-      // Actually, if I want to change the system prompt, I might need to use 
-      // a custom session setup or just prepending it to the prompt.
+      console.log(`[subagent-executor] Using model: ${session.model?.id} from ${session.model?.provider}`);
+      console.log(`[subagent-executor] Prompting sub-agent with task: ${task}`);
       
       await session.prompt(`${systemPrompt}\n\nTask: ${task}`);
-      return session.getLastAssistantText() || "No response from sub-agent.";
+      
+      const text = session.getLastAssistantText();
+      if (!text) {
+        console.log(`[subagent-executor] No assistant text found. Messages count: ${session.messages.length}`);
+        for (const msg of session.messages) {
+          const content = (msg as any).content || (msg as any).text || "no content";
+          console.log(`[subagent-executor] Message role: ${msg.role}, content: ${JSON.stringify(content).substring(0, 100)}...`);
+        }
+      }
+      
+      return text || "No response from sub-agent.";
     } finally {
       await session.dispose();
     }

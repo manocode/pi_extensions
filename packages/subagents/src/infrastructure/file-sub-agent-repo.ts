@@ -40,31 +40,53 @@ export class FileSubAgentRepository implements ISubAgentRepository {
   }
 
   private parseMarkdown(content: string, defaultName: string): SubAgent {
-    const lines = content.split("\n").map(l => l.trim()).filter(l => l.length > 0);
-    
-    let name = defaultName;
-    let description = "";
-    let context = "";
+    const frontmatterRegex = /^---\s*\n([\s\S]*?)\n---\s*\n?/;
+    const match = content.match(frontmatterRegex);
 
-    let currentLine = 0;
+    if (match) {
+      const yamlContent = match[1];
+      const lines = yamlContent.split("\n");
+      const metadata: Record<string, string> = {};
 
-    // 1. Extract Name from first H1
-    if (lines[0]?.startsWith("# ")) {
-      name = lines[0].slice(2).trim();
-      currentLine++;
+      for (const line of lines) {
+        const [key, ...valueParts] = line.split(": ");
+        if (key && valueParts.length > 0) {
+          metadata[key.trim()] = valueParts.join(": ").trim();
+        }
+      }
+
+      const context = content.replace(frontmatterRegex, "").trim();
+      
+      return {
+        name: metadata.name || defaultName,
+        description: metadata.description || "",
+        context: context,
+      };
     }
 
-    // 2. Extract Description from first non-empty line
-    if (currentLine < lines.length) {
+    const lines = content.split("\n").map(l => l.trim()).filter(l => l.length > 0);
+    let description = "";
+    let currentLine = 0;
+
+    if (currentLine < lines.length && lines[currentLine].startsWith("# ")) {
+      currentLine++; 
+      if (currentLine < lines.length) {
+        description = lines[currentLine];
+        currentLine++;
+      } else {
+        description = lines[currentLine - 1].replace(/^#\s+/, "");
+      }
+    } else if (currentLine < lines.length) {
       description = lines[currentLine];
       currentLine++;
     }
 
-    // 3. Everything else is context
-    if (currentLine < lines.length) {
-      context = lines.slice(currentLine).join("\n\n");
-    }
+    const context = currentLine < lines.length ? lines.slice(currentLine).join("\n\n") : "";
 
-    return { name, description, context };
+    return { 
+      name: defaultName, 
+      description, 
+      context 
+    };
   }
 }

@@ -15,18 +15,21 @@ export default function (pi: ExtensionAPI) {
       task: Type.String({ description: "The task for the sub-agent to perform" }),
     }),
     async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
+      console.log(`[subagents] Calling sub-agent: ${params.type} with task: ${params.task}`);
       const cwd = (ctx as any).cwd || process.cwd();
       const repo = new FileSubAgentRepository(join(cwd, ".pi", "subagents"));
-      const executor = new PiSubAgentExecutor();
+      const executor = new PiSubAgentExecutor(cwd);
       const service = new SubAgentService(repo, executor);
 
       try {
         const result = await service.callSubAgent(params.type, params.task);
+        console.log(`[subagents] Sub-agent result: ${result.substring(0, 100)}...`);
         return {
           content: [{ type: "text", text: result }],
           details: {},
         };
       } catch (e: any) {
+        console.error(`[subagents] Error: ${e.message}`);
         return {
           content: [{ type: "text", text: `Error: ${e.message}` }],
           details: {},
@@ -43,7 +46,7 @@ export default function (pi: ExtensionAPI) {
     async execute(_toolCallId, _params, _signal, _onUpdate, ctx) {
       const cwd = (ctx as any).cwd || process.cwd();
       const repo = new FileSubAgentRepository(join(cwd, ".pi", "subagents"));
-      const service = new SubAgentService(repo, new PiSubAgentExecutor());
+      const service = new SubAgentService(repo, new PiSubAgentExecutor(cwd));
 
       try {
         const list = await service.listSubAgents();
