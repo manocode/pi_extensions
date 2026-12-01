@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@earendil-works/pi-coding-agent": "^1.7.0",
+    "@earendil-works/pi-tui": "^1.0.0",
     "typebox": "^0.34.0"
   },
   "devDependencies": {

@@ -18,6 +18,6 @@ export class SubAgentService {
 
   async listSubAgents(): Promise<string[]> {
     const agents = await this.repo.findAll();
-    return agents.map(a => `${a.name} (${a.description})`);
+    return agents.map(a => a.name);
   }
 }
