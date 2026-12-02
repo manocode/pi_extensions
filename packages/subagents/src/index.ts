@@ -16,7 +16,7 @@ function parseSlashSubagent(text: string) {
   return message ? { handle: match[1], message } : null;
 }
 
-function createSubAgentService(ctx: any) {
+export function createSubAgentService(ctx: any) {
   const cwd = ctx.cwd || process.cwd();
   const repo = new FileSubAgentRepository(join(cwd, ".pi", "subagents"));
   const currentModel = ctx.model || ctx.modelId;
@@ -38,10 +38,10 @@ export default function (pi: ExtensionAPI) {
     try {
       const service = createSubAgentService(ctx);
       const agents = await service.listSubAgents();
-      for (const name of agents) {
-        const handle = name.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "");
+      for (const agent of agents) {
+        const handle = agent.name.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "");
         pi.registerCommand(`subagent:${handle}`, {
-          description: `Call the ${name} sub-agent`,
+          description: agent.description,
           handler: async (args, ctx) => {
             if (!args) {
               ctx.ui.notify(`Usage: /subagent:${handle} [task]`, "info");
@@ -123,7 +123,7 @@ export default function (pi: ExtensionAPI) {
       try {
         const list = await service.listSubAgents();
         return {
-          content: [{ type: "text", text: list.length > 0 ? list.join("\n") : "No sub-agents found." }],
+          content: [{ type: "text", text: list.length > 0 ? list.map(a => a.name).join("\n") : "No sub-agents found." }],
           details: {},
         };
       } catch (e: any) {

@@ -1,0 +1,28 @@
+{
+  "name": "@pi-extensions/workflows",
+  "version": "0.1.0",
+  "description": "Workflow orchestration for Pi sub-agents",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "keywords": [
+    "pi-package",
+    "workflows",
+    "orchestration"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "test": "echo \"No tests yet\""
+  },
+  "dependencies": {
+    "js-yaml": "^4.1.0",
+    "@pi-extensions/subagents": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/js-yaml": "^4.0.0",
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  }
+}

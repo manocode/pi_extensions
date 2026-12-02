@@ -12,8 +12,10 @@ This file provides project-specific context and instructions for AI coding agent
 - **Build Specific Workspace:** `npm run build -w <package-name>`
 
 ## Repository Structure
-- `apps/`: Contains top-level applications.
+- `apps/`: Reserved for top-level applications.
 - `packages/`: Contains shared libraries and extensions.
+    - `packages/subagents`: Extension for managing and calling specialized sub-agents.
+- `.pi/skills/`: Project-specific skills and guidelines for agents.
 - Root `tsconfig.json`: Defines base compiler options for the workspace.
 
 ## Coding Standards & Conventions
@@ -32,3 +34,14 @@ This file provides project-specific context and instructions for AI coding agent
 - Do not modify `package-lock.json` manually.
 - Ensure new packages are added to the `workspaces` array in the root `package.json` if necessary (though `packages/*` already covers most cases).
 - Maintain consistency with existing extension patterns found in the `packages/` directory.
+
+## Project Knowledge & Skills
+This repository uses a skills-based architecture to provide specialized instructions to agents.
+- **Skills Location:** `.pi/skills/`
+- **Usage:** Read the `SKILL.md` in a skill's directory when performing a task that matches its description.
+- **Expert Agents:** Some skills define patterns for specialized sub-agents.
+
+## Sub-Agents
+The project supports specialized sub-agents to handle complex tasks.
+- Use the `subagent` tool to delegate tasks to these experts.
+- The implementation of sub-agent management is located in `packages/subagents`.
