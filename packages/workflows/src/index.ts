@@ -2,7 +2,18 @@ import { type ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { WorkflowEngine } from "./application/workflow-engine.js";
+import { WorkflowEngine, type WorkflowProgress } from "./application/workflow-engine.js";
+
+function renderProgressBar(progress: WorkflowProgress): string[] {
+  const barWidth = 20;
+  const filledWidth = Math.round((progress.currentStepIndex / progress.totalSteps) * barWidth);
+  const emptyWidth = barWidth - filledWidth;
+  
+  const bar = "█".repeat(filledWidth) + "░".repeat(emptyWidth);
+  const label = `${progress.workflowName} [${bar}] ${progress.currentStepIndex}/${progress.totalSteps} ${progress.currentStepName}`;
+  
+  return [label];
+}
 
 export default async function (pi: ExtensionAPI) {
   // We use process.cwd() for initial command discovery.
@@ -34,7 +45,12 @@ export default async function (pi: ExtensionAPI) {
         try {
           const result = await engine.execute(name, args, (msg) => {
             ctx.ui.notify(msg, "info");
+          }, (progress) => {
+            ctx.ui.setWidget("workflow-progress", renderProgressBar(progress));
           });
+          
+          ctx.ui.setWidget("workflow-progress", undefined);
+          
           await pi.sendMessage({
             content: `Workflow ${name} completed:\n\n${result}`,
             display: true,
@@ -42,6 +58,7 @@ export default async function (pi: ExtensionAPI) {
             details: {},
           });
         } catch (e: any) {
+          ctx.ui.setWidget("workflow-progress", undefined);
           ctx.ui.notify(`Workflow error: ${e.message}`, "error");
         }
       },
@@ -62,12 +79,18 @@ export default async function (pi: ExtensionAPI) {
       try {
         const result = await engine.execute(params.workflowName, params.input, (msg) => {
           _onUpdate?.({ content: [{ type: "text", text: msg }], details: undefined });
+        }, (progress) => {
+          ctx.ui.setWidget("workflow-progress", renderProgressBar(progress));
         });
+        
+        ctx.ui.setWidget("workflow-progress", undefined);
+        
         return {
           content: [{ type: "text", text: `Workflow ${params.workflowName} completed:\n\n${result}` }],
           details: {},
         };
       } catch (e: any) {
+        ctx.ui.setWidget("workflow-progress", undefined);
         return {
           content: [{ type: "text", text: `Error executing workflow ${params.workflowName}: ${e.message}` }],
           details: {},
