@@ -13,10 +13,12 @@ Contains the core business entities and interfaces.
 - `sub-agent.ts`: Defines the `SubAgent` entity and its properties.
 - `sub-agent-repo.ts`: Interface for retrieving sub-agent definitions.
 - `sub-agent-executor.ts`: Interface for executing a sub-agent's task.
+- `discovery-report.ts`: Defines `DiscoveryReport` and `ValidationResult` interfaces for the discovery phase.
 
 ### 2. Application Layer (`src/application/`)
 Contains the use cases and service orchestration.
 - `sub-agent-service.ts`: The primary entry point for application logic. It coordinates between the repository and the executor to list and call sub-agents.
+- `discovery-validation-service.ts`: Orchestrates the validation of discovery reports using specialized sub-agents.
 
 ### 3. Infrastructure Layer (`src/infrastructure/`)
 Contains the concrete implementations of domain interfaces.
@@ -29,6 +31,15 @@ Wires everything together and registers the extension with the Pi harness.
 - **Slash Commands:** Dynamically registers `/subagent:<handle>` commands based on available sub-agents.
 - **Input Handling:** Intercepts `/subagent:` mentions in the input stream.
 - **UI:** Registers a custom message renderer for sub-agent responses.
+
+## Discovery Workflow
+The package supports a structured discovery process to ensure feature requests are well-defined before design. 
+The `DiscoveryValidationService` leverages the `discovery-validator` sub-agent to audit reports against three main criteria:
+1. **Goal Clarity**: Is the objective clearly defined and unambiguous?
+2. **Duplicate Check**: Is there evidence that the feature is unique or clearly related to existing functionality?
+3. **Scope Completeness**: Are the inputs, outputs, and boundaries properly specified?
+
+This ensures a high level of rigor and prevents wasted effort in the subsequent design and implementation phases.
 
 ## Development Guidelines
 
