@@ -8,13 +8,13 @@ export class SubAgentService {
     private readonly executor: ISubAgentExecutor
   ) {}
 
-  async callSubAgent(type: string, task: string): Promise<string> {
+  async callSubAgent(type: string, task: string, onUpdate?: (message: string) => void): Promise<string> {
     const agent = await this.repo.findById(type);
     if (!agent) {
       throw new Error(`Sub-agent of type '${type}' not found in .pi/subagents/`);
     }
 
-    return this.executor.execute(agent, task);
+    return this.executor.execute(agent, task, onUpdate);
   }
 
   async listSubAgents(): Promise<SubAgent[]> {
