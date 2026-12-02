@@ -1,4 +1,5 @@
 import type { ISubAgentRepository } from "../domain/sub-agent-repo.js";
+import type { SubAgent } from "../domain/sub-agent.js";
 import type { ISubAgentExecutor } from "../domain/sub-agent-executor.js";
 
 export class SubAgentService {
@@ -16,8 +17,7 @@ export class SubAgentService {
     return this.executor.execute(agent, task);
   }
 
-  async listSubAgents(): Promise<string[]> {
-    const agents = await this.repo.findAll();
-    return agents.map(a => a.name);
+  async listSubAgents(): Promise<SubAgent[]> {
+    return this.repo.findAll();
   }
 }

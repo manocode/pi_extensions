@@ -1,0 +1,84 @@
+import fs from "node:fs/promises";
+import path from "node:path";
+import yaml from "js-yaml";
+import { 
+  WorkflowDefinition, 
+  WorkflowStep, 
+  WorkflowContext, 
+  WorkflowResult 
+} from "../domain/types.js";
+import * as subagents from "@pi-extensions/subagents";
+
+export class WorkflowEngine {
+  constructor(private ctx: any) {}
+
+  async loadWorkflow(workflowName: string): Promise<WorkflowDefinition> {
+    const cwd = this.ctx.cwd || process.cwd();
+    const filePath = path.join(cwd, ".pi", "workflows", workflowName, "WORKFLOW.yaml");
+    const content = await fs.readFile(filePath, "utf8");
+    return yaml.load(content) as WorkflowDefinition;
+  }
+
+  async execute(workflowName: string, input: string): Promise<string> {
+    const definition = await this.loadWorkflow(workflowName);
+    const context: WorkflowContext = {
+      input,
+      outputs: {},
+    };
+
+    for (const step of definition.steps) {
+      if (step.parallel) {
+        await this.executeParallel(step, context);
+      } else {
+        await this.executeStep(step, context);
+      }
+    }
+
+    // The final result is usually the output of the last step
+    const lastStepId = definition.steps[definition.steps.length - 1].id;
+    return context.outputs[lastStepId] || "Workflow completed with no output.";
+  }
+
+  private async executeStep(step: WorkflowStep, context: WorkflowContext): Promise<void> {
+    if (!step.agent || !step.prompt) {
+      throw new Error(`Step ${step.id} must have both agent and prompt.`);
+    }
+
+    const prompt = this.resolveTemplate(step.prompt, context);
+    const service = subagents.createSubAgentService(this.ctx);
+    
+    const result = await service.callSubAgent(step.agent, prompt);
+    context.outputs[step.id] = result;
+  }
+
+  private async executeParallel(step: WorkflowStep, context: WorkflowContext): Promise<void> {
+    if (!step.parallel) return;
+
+    const results = await Promise.all(
+      step.parallel.map(async (subStep) => {
+        if (!subStep.agent || !subStep.prompt) {
+          throw new Error(`Parallel step ${subStep.id} must have both agent and prompt.`);
+        }
+
+        const prompt = this.resolveTemplate(subStep.prompt, context);
+        const service = subagents.createSubAgentService(this.ctx);
+        const result = await service.callSubAgent(subStep.agent, prompt);
+        return { id: subStep.id, output: result };
+      })
+    );
+
+    for (const res of results) {
+      context.outputs[`${step.id}.${res.id}`] = res.output;
+    }
+  }
+
+  private resolveTemplate(template: string, context: WorkflowContext): string {
+    return template.replace(/\{\{(.+?)\}\}/g, (_, key) => {
+      if (key === "input") return context.input;
+      
+      // Handle nested outputs like {{design-parallel.architect.output}}
+      const cleanKey = key.endsWith(".output") ? key.slice(0, -7) : key;
+      return context.outputs[cleanKey] || `[Missing: ${key}]`;
+    });
+  }
+}
