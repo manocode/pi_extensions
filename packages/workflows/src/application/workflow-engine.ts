@@ -5,9 +5,12 @@ import {
   WorkflowDefinition, 
   WorkflowStep, 
   WorkflowContext, 
-  WorkflowResult 
+  WorkflowResult,
+  type WorkflowProgress
 } from "../domain/types.js";
 import * as subagents from "@pi-extensions/subagents";
+
+export { type WorkflowProgress };
 
 export class WorkflowEngine {
   constructor(private ctx: any) {}
@@ -19,7 +22,12 @@ export class WorkflowEngine {
     return yaml.load(content) as WorkflowDefinition;
   }
 
-  async execute(workflowName: string, input: string, onUpdate?: (message: string) => void): Promise<string> {
+  async execute(
+    workflowName: string, 
+    input: string, 
+    onUpdate?: (message: string) => void,
+    onProgress?: (progress: WorkflowProgress) => void
+  ): Promise<string> {
     onUpdate?.(`Loading workflow ${workflowName}...`);
     const definition = await this.loadWorkflow(workflowName);
     const context: WorkflowContext = {
@@ -27,7 +35,18 @@ export class WorkflowEngine {
       outputs: {},
     };
 
-    for (const step of definition.steps) {
+    const totalSteps = definition.steps.length;
+
+    for (let i = 0; i < totalSteps; i++) {
+      const step = definition.steps[i];
+      
+      onProgress?.({
+        workflowName,
+        currentStepName: step.id,
+        currentStepIndex: i + 1,
+        totalSteps,
+      });
+
       if (step.parallel) {
         await this.executeParallel(step, context, onUpdate);
       } else {

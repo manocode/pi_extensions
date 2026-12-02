@@ -21,3 +21,10 @@ export interface WorkflowResult {
   stepId: string;
   output: string;
 }
+
+export interface WorkflowProgress {
+  workflowName: string;
+  currentStepName: string;
+  currentStepIndex: number;
+  totalSteps: number;
+}
