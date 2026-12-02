@@ -1,0 +1,28 @@
+name: Idea to PR
+description: A comprehensive workflow for turning an idea into a reviewed pull request.
+steps:
+  - id: discovery
+    name: Idea & Discovery
+    agent: idea-discovery
+    description: Analyze the request, check for duplicates, and define scope.
+    prompt: "Analyze the following request, check for duplicates, and define the scope for a discovery report: {{input}}"
+  - id: architecture
+    name: Planning & Design
+    agent: architect
+    description: Create a technical blueprint, including API design and security checks.
+    prompt: "Create a technical blueprint, including API design and security checks, based on this discovery report: {{discovery}}"
+  - id: implementation
+    name: Implementation
+    agent: developer
+    description: Implement the feature in the packages directory.
+    prompt: "Implement the feature in the packages directory based on this technical design: {{architecture}}"
+  - id: verification
+    name: Local Verification
+    agent: qa
+    description: Perform smoke tests, type checks, and package validation.
+    prompt: "Perform smoke tests, type checks, and package validation for this implementation: {{implementation}}"
+  - id: submission
+    name: Submission
+    agent: main
+    description: Commit changes using conventional commits and open a PR.
+    prompt: "Commit the following verified changes using conventional commits and open a PR: {{verification}}"

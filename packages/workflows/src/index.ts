@@ -4,61 +4,100 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { WorkflowEngine } from "./application/workflow-engine.js";
 
-export default function (pi: ExtensionAPI) {
+export default async function (pi: ExtensionAPI) {
+  // We use process.cwd() for initial command discovery.
+  // Actual execution will use ctx.cwd for accuracy.
+  const initialCwd = process.cwd();
+  const workflowsDir = path.join(initialCwd, ".pi", "workflows");
   
-  pi.on("session_start", async (_event, ctx) => {
-    try {
+  let initialWorkflows: string[] = [];
+  try {
+    const entries = await fs.readdir(workflowsDir, { withFileTypes: true });
+    initialWorkflows = entries
+      .filter(entry => entry.isDirectory())
+      .map(entry => entry.name);
+  } catch {
+    // Workflows directory might not exist yet
+  }
+
+  // 1. Register general /workflow command
+  pi.registerCommand(`workflow`, {
+    description: `Run a workflow. Usage: /workflow [workflowName] [input]`,
+    handler: async (args, ctx) => {
       const cwd = ctx.cwd || process.cwd();
-      const workflowsDir = path.join(cwd, ".pi", "workflows");
+      const dir = path.join(cwd, ".pi", "workflows");
       
-      // Check if directory exists
+      let workflowNames: string[] = [];
       try {
-        await fs.access(workflowsDir);
+        const entries = await fs.readdir(dir, { withFileTypes: true });
+        workflowNames = entries
+          .filter(entry => entry.isDirectory())
+          .map(entry => entry.name);
       } catch {
-        return; // No workflows directory, nothing to register
+        // Directory might not exist
       }
 
-      const entries = await fs.readdir(workflowsDir, { withFileTypes: true });
-      for (const entry of entries) {
-        if (entry.isDirectory()) {
-          const workflowName = entry.name;
-          const yamlPath = path.join(workflowsDir, workflowName, "WORKFLOW.yaml");
-          
-          try {
-            // We just want to check if the file exists and maybe get its description for the command
-            // For simplicity, we'll register the command and let the engine load the YAML on call
-            pi.registerCommand(`workflow:${workflowName}`, {
-              description: `Run the ${workflowName} workflow`,
-              handler: async (args, ctx) => {
-                if (!args) {
-                  ctx.ui.notify(`Usage: /workflow:${workflowName} [input]`, "info");
-                  return;
-                }
-                
-                const engine = new WorkflowEngine(ctx);
-                try {
-                  const result = await engine.execute(workflowName, args);
-                  await pi.sendMessage({
-                    content: `Workflow ${workflowName} completed:\n\n${result}`,
-                    display: true,
-                    customType: "workflow",
-                    details: {},
-                  });
-                } catch (e: any) {
-                  ctx.ui.notify(`Workflow error: ${e.message}`, "error");
-                }
-              },
-            });
-          } catch (e) {
-            console.error(`[workflows] Failed to register workflow ${workflowName}: ${e}`);
-          }
-        }
+      if (!args) {
+        const list = workflowNames.length > 0 ? workflowNames.join(", ") : "None found";
+        ctx.ui.notify(`Available workflows:\n${list}\n\nUsage: /workflow <name> [input]`, "info");
+        return;
       }
-    } catch (e) {
-      console.error(`[workflows] Failed to register workflows: ${e}`);
-    }
+
+      const [workflowName, ...inputParts] = args.split(/\s+/);
+      const input = inputParts.join(" ");
+
+      if (!workflowNames.includes(workflowName)) {
+        ctx.ui.notify(`Workflow '${workflowName}' not found. Available: ${workflowNames.join(", ")}`, "error");
+        return;
+      }
+
+      if (!input) {
+        ctx.ui.notify(`Usage: /workflow:${workflowName} [input]`, "info");
+        return;
+      }
+
+      const engine = new WorkflowEngine(ctx);
+      try {
+        const result = await engine.execute(workflowName, input);
+        await pi.sendMessage({
+          content: `Workflow ${workflowName} completed:\n\n${result}`,
+          display: true,
+          customType: "workflow",
+          details: {},
+        });
+      } catch (e: any) {
+        ctx.ui.notify(`Workflow error: ${e.message}`, "error");
+      }
+    },
   });
 
+  // 2. Register specific /workflow:name commands based on initial discovery
+  for (const name of initialWorkflows) {
+    pi.registerCommand(`workflow:${name}`, {
+      description: `Run the ${name} workflow`,
+      handler: async (args, ctx) => {
+        if (!args) {
+          ctx.ui.notify(`Usage: /workflow:${name} [input]`, "info");
+          return;
+        }
+        
+        const engine = new WorkflowEngine(ctx);
+        try {
+          const result = await engine.execute(name, args);
+          await pi.sendMessage({
+            content: `Workflow ${name} completed:\n\n${result}`,
+            display: true,
+            customType: "workflow",
+            details: {},
+          });
+        } catch (e: any) {
+          ctx.ui.notify(`Workflow error: ${e.message}`, "error");
+        }
+      },
+    });
+  }
+
+  // 3. Register tool
   pi.registerTool({
     name: "workflow_run",
     label: "Run Workflow",
