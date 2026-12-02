@@ -20,60 +20,7 @@ export default async function (pi: ExtensionAPI) {
     // Workflows directory might not exist yet
   }
 
-  // 1. Register general /workflow command
-  pi.registerCommand(`workflow`, {
-    description: `Run a workflow. Usage: /workflow [workflowName] [input]`,
-    handler: async (args, ctx) => {
-      const cwd = ctx.cwd || process.cwd();
-      const dir = path.join(cwd, ".pi", "workflows");
-      
-      let workflowNames: string[] = [];
-      try {
-        const entries = await fs.readdir(dir, { withFileTypes: true });
-        workflowNames = entries
-          .filter(entry => entry.isDirectory())
-          .map(entry => entry.name);
-      } catch {
-        // Directory might not exist
-      }
-
-      if (!args) {
-        const list = workflowNames.length > 0 ? workflowNames.join(", ") : "None found";
-        ctx.ui.notify(`Available workflows:\n${list}\n\nUsage: /workflow <name> [input]`, "info");
-        return;
-      }
-
-      const [workflowName, ...inputParts] = args.split(/\s+/);
-      const input = inputParts.join(" ");
-
-      if (!workflowNames.includes(workflowName)) {
-        ctx.ui.notify(`Workflow '${workflowName}' not found. Available: ${workflowNames.join(", ")}`, "error");
-        return;
-      }
-
-      if (!input) {
-        ctx.ui.notify(`Usage: /workflow:${workflowName} [input]`, "info");
-        return;
-      }
-
-      const engine = new WorkflowEngine(ctx);
-      try {
-        const result = await engine.execute(workflowName, input, (msg) => {
-          ctx.ui.notify(msg, "info");
-        });
-        await pi.sendMessage({
-          content: `Workflow ${workflowName} completed:\n\n${result}`,
-          display: true,
-          customType: "workflow",
-          details: {},
-        });
-      } catch (e: any) {
-        ctx.ui.notify(`Workflow error: ${e.message}`, "error");
-      }
-    },
-  });
-
-  // 2. Register specific /workflow:name commands based on initial discovery
+  // 1. Register specific /workflow:name commands based on initial discovery
   for (const name of initialWorkflows) {
     pi.registerCommand(`workflow:${name}`, {
       description: `Run the ${name} workflow`,
@@ -101,7 +48,7 @@ export default async function (pi: ExtensionAPI) {
     });
   }
 
-  // 3. Register tool
+  // 2. Register tool
   pi.registerTool({
     name: "workflow_run",
     label: "Run Workflow",
@@ -113,7 +60,9 @@ export default async function (pi: ExtensionAPI) {
     async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
       const engine = new WorkflowEngine(ctx);
       try {
-        const result = await engine.execute(params.workflowName, params.input, _onUpdate);
+        const result = await engine.execute(params.workflowName, params.input, (msg) => {
+          _onUpdate?.({ content: [{ type: "text", text: msg }], details: undefined });
+        });
         return {
           content: [{ type: "text", text: `Workflow ${params.workflowName} completed:\n\n${result}` }],
           details: {},
