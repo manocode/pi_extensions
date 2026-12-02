@@ -101,7 +101,9 @@ export default function (pi: ExtensionAPI) {
       const service = createSubAgentService(ctx);
 
       try {
-        const result = await service.callSubAgent(params.type, params.task, _onUpdate);
+        const result = await service.callSubAgent(params.type, params.task, (msg) => {
+          _onUpdate?.({ content: [{ type: "text", text: msg }], details: undefined });
+        });
         return {
           content: [{ type: "text", text: result }],
           details: {},
