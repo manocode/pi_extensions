@@ -8,7 +8,8 @@ export class PiSubAgentExecutor implements ISubAgentExecutor {
     private readonly provider?: string
   ) {}
 
-  async execute(agent: { name: string, description: string, context: string }, task: string): Promise<string> {
+  async execute(agent: { name: string, description: string, context: string }, task: string, onUpdate?: (message: string) => void): Promise<string> {
+    onUpdate?.(`Initializing ${agent.name}...`);
     const { session } = await createAgentSession({ 
       cwd: this.cwd,
       model: this.model as any,
@@ -21,6 +22,7 @@ Context: ${agent.context}
 
 Solve the following task carefully.`;
       
+      onUpdate?.(`Sub-agent ${agent.name} is thinking...`);
       await session.prompt(`${systemPrompt}\n\nTask: ${task}`);
       
       const text = session.getLastAssistantText();

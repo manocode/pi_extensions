@@ -71,7 +71,9 @@ export default function (pi: ExtensionAPI) {
   async function handleSubAgentCall(subAgentType: string, task: string, ctx: any) {
     try {
       const service = createSubAgentService(ctx);
-      const result = await service.callSubAgent(subAgentType, task);
+      const result = await service.callSubAgent(subAgentType, task, (msg) => {
+        ctx.ui.notify(msg, "info");
+      });
 
       await pi.sendMessage({
         customType: "subagent",
@@ -99,7 +101,7 @@ export default function (pi: ExtensionAPI) {
       const service = createSubAgentService(ctx);
 
       try {
-        const result = await service.callSubAgent(params.type, params.task);
+        const result = await service.callSubAgent(params.type, params.task, _onUpdate);
         return {
           content: [{ type: "text", text: result }],
           details: {},

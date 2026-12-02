@@ -58,7 +58,9 @@ export default async function (pi: ExtensionAPI) {
 
       const engine = new WorkflowEngine(ctx);
       try {
-        const result = await engine.execute(workflowName, input);
+        const result = await engine.execute(workflowName, input, (msg) => {
+          ctx.ui.notify(msg, "info");
+        });
         await pi.sendMessage({
           content: `Workflow ${workflowName} completed:\n\n${result}`,
           display: true,
@@ -83,7 +85,9 @@ export default async function (pi: ExtensionAPI) {
         
         const engine = new WorkflowEngine(ctx);
         try {
-          const result = await engine.execute(name, args);
+          const result = await engine.execute(name, args, (msg) => {
+            ctx.ui.notify(msg, "info");
+          });
           await pi.sendMessage({
             content: `Workflow ${name} completed:\n\n${result}`,
             display: true,
@@ -109,7 +113,7 @@ export default async function (pi: ExtensionAPI) {
     async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
       const engine = new WorkflowEngine(ctx);
       try {
-        const result = await engine.execute(params.workflowName, params.input);
+        const result = await engine.execute(params.workflowName, params.input, _onUpdate);
         return {
           content: [{ type: "text", text: `Workflow ${params.workflowName} completed:\n\n${result}` }],
           details: {},

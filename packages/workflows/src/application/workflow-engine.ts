@@ -19,7 +19,8 @@ export class WorkflowEngine {
     return yaml.load(content) as WorkflowDefinition;
   }
 
-  async execute(workflowName: string, input: string): Promise<string> {
+  async execute(workflowName: string, input: string, onUpdate?: (message: string) => void): Promise<string> {
+    onUpdate?.(`Loading workflow ${workflowName}...`);
     const definition = await this.loadWorkflow(workflowName);
     const context: WorkflowContext = {
       input,
@@ -28,9 +29,9 @@ export class WorkflowEngine {
 
     for (const step of definition.steps) {
       if (step.parallel) {
-        await this.executeParallel(step, context);
+        await this.executeParallel(step, context, onUpdate);
       } else {
-        await this.executeStep(step, context);
+        await this.executeStep(step, context, onUpdate);
       }
     }
 
@@ -39,21 +40,23 @@ export class WorkflowEngine {
     return context.outputs[lastStepId] || "Workflow completed with no output.";
   }
 
-  private async executeStep(step: WorkflowStep, context: WorkflowContext): Promise<void> {
+  private async executeStep(step: WorkflowStep, context: WorkflowContext, onUpdate?: (message: string) => void): Promise<void> {
     if (!step.agent || !step.prompt) {
       throw new Error(`Step ${step.id} must have both agent and prompt.`);
     }
 
+    onUpdate?.(`Executing step ${step.id}...`);
     const prompt = this.resolveTemplate(step.prompt, context);
     const service = subagents.createSubAgentService(this.ctx);
     
-    const result = await service.callSubAgent(step.agent, prompt);
+    const result = await service.callSubAgent(step.agent, prompt, onUpdate);
     context.outputs[step.id] = result;
   }
 
-  private async executeParallel(step: WorkflowStep, context: WorkflowContext): Promise<void> {
+  private async executeParallel(step: WorkflowStep, context: WorkflowContext, onUpdate?: (message: string) => void): Promise<void> {
     if (!step.parallel) return;
 
+    onUpdate?.(`Executing parallel step ${step.id}...`);
     const results = await Promise.all(
       step.parallel.map(async (subStep) => {
         if (!subStep.agent || !subStep.prompt) {
@@ -62,7 +65,9 @@ export class WorkflowEngine {
 
         const prompt = this.resolveTemplate(subStep.prompt, context);
         const service = subagents.createSubAgentService(this.ctx);
-        const result = await service.callSubAgent(subStep.agent, prompt);
+        const result = await service.callSubAgent(subStep.agent, prompt, (msg) => {
+          onUpdate?.(`[${subStep.id}] ${msg}`);
+        });
         return { id: subStep.id, output: result };
       })
     );
