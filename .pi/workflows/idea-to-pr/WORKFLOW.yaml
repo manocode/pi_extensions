@@ -6,6 +6,11 @@ steps:
     agent: idea-discovery
     description: Analyze the request, check for duplicates, and define scope.
     prompt: "Analyze the following request, check for duplicates, and define the scope for a discovery report: {{input}}"
+  - id: validation
+    name: Discovery Validation
+    agent: discovery-validator
+    description: Validate the Discovery Report for quality and completeness.
+    prompt: "Validate the following Discovery Report against the original request: {{input}}. Report: {{discovery}}"
   - id: architecture
     name: Planning & Design
     agent: architect
