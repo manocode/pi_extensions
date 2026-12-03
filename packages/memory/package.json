@@ -1,0 +1,20 @@
+{
+  "name": "@pi-extensions/memory",
+  "version": "1.0.0",
+  "description": "Memory extension for Pi, providing tools for persisting and retrieving semantic and episodic memories.",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "test": "echo \"No tests specified\""
+  },
+  "dependencies": {
+    "js-yaml": "^4.1.0",
+    "typebox": "^0.32.0"
+  },
+  "devDependencies": {
+    "@types/js-yaml": "^4.0.0",
+    "@types/node": "^20.0.0",
+    "typescript": "^5.0.0"
+  }
+}
