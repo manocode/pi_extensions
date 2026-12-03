@@ -14,18 +14,18 @@ export default function (pi: any) {
     const memoryService = new MemoryService(repository);
 
     /**
-     * Saves a new memory entry or updates an existing one.
+     * Store or update long-term knowledge (semantic) or experiences (episodic).
      */
     pi.registerTool({
         name: "save_memory",
         label: "Save Memory",
-        description: "Saves a new memory entry or updates an existing one.",
+        description: "Store or update long-term knowledge (semantic) or experiences (episodic).",
         parameters: Type.Object({
             type: Type.Union([Type.Literal('semantic'), Type.Literal('episodic')]),
             dto: Type.Object({
-                name: Type.String({ description: "Name of the memory" }),
-                description: Type.String({ description: "Brief summary of the memory" }),
-                content: Type.String({ description: "Detailed content of the memory" }),
+                name: Type.String({ description: "Unique identifier for the memory" }),
+                description: Type.String({ description: "High-level summary of the memory" }),
+                content: Type.String({ description: "The full, detailed information to persist" }),
             }),
         }),
         async execute(_, params: any) {
@@ -44,15 +44,15 @@ export default function (pi: any) {
     });
 
     /**
-     * Retrieves a specific memory entry by name.
+     * Fetch a specific memory entry by name.
      */
     pi.registerTool({
         name: "get_memory",
         label: "Get Memory",
-        description: "Retrieves a specific memory entry by name.",
+        description: "Fetch a specific memory entry by name.",
         parameters: Type.Object({
             type: Type.Union([Type.Literal('semantic'), Type.Literal('episodic')]),
-            name: Type.String({ description: "The name of the memory" }),
+            name: Type.String({ description: "Unique name of the memory to retrieve" }),
         }),
         async execute(_, params: any) {
             if (!params || !params.type || !params.name) {
@@ -75,12 +75,12 @@ export default function (pi: any) {
     });
 
     /**
-     * Lists all memories of a given type.
+     * List all stored memories of a specific type.
      */
     pi.registerTool({
         name: "list_memories",
         label: "List Memories",
-        description: "Lists all memories of a given type.",
+        description: "List all stored memories of a specific type.",
         parameters: Type.Object({
             type: Type.Union([Type.Literal('semantic'), Type.Literal('episodic')]),
         }),
@@ -100,15 +100,15 @@ export default function (pi: any) {
     });
 
     /**
-     * Deletes a memory entry.
+     * Remove a memory entry by name.
      */
     pi.registerTool({
         name: "delete_memory",
         label: "Delete Memory",
-        description: "Deletes a memory entry.",
+        description: "Remove a memory entry by name.",
         parameters: Type.Object({
             type: Type.Union([Type.Literal('semantic'), Type.Literal('episodic')]),
-            name: Type.String({ description: "The name of the memory" }),
+            name: Type.String({ description: "Unique name of the memory to remove" }),
         }),
         async execute(_, params: any) {
             if (!params || !params.type || !params.name) {
