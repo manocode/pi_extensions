@@ -12,6 +12,7 @@ import * as subagents from "@pi-extensions/subagents";
 
 export { type WorkflowProgress };
 
+// Orchestrates the execution of multi-step workflows defined in YAML, managing state and sub-agent delegation.
 export class WorkflowEngine {
   constructor(private ctx: any) {}
 

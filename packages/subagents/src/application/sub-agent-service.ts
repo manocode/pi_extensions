@@ -2,6 +2,7 @@ import type { ISubAgentRepository } from "../domain/sub-agent-repo.js";
 import type { SubAgent } from "../domain/sub-agent.js";
 import type { ISubAgentExecutor } from "../domain/sub-agent-executor.js";
 
+// Coordinates the discovery, retrieval, and execution of specialized sub-agents.
 export class SubAgentService {
   constructor(
     private readonly repo: ISubAgentRepository,

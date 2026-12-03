@@ -3,6 +3,7 @@ import { join, extname } from "node:path";
 import type { ISubAgentRepository } from "../domain/sub-agent-repo.js";
 import type { SubAgent } from "../domain/sub-agent.js";
 
+// Implements sub-agent storage by parsing SUBAGENT.md files from the filesystem.
 export class FileSubAgentRepository implements ISubAgentRepository {
   constructor(private readonly baseDir: string) {}
 
