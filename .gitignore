@@ -62,4 +62,16 @@ cypress/videos/
 # Misc
 .cache/
 .terraform/
-.pi/
+
+# Pi
+.pi/extensions/*
+.pi/skills/*
+!.pi/skills/skill-creator/
+!.pi/skills/tui-component-guide/
+.pi/subagents/*
+.pi/workflows/*
+.pi/settings.json
+
+
+# Smoke-Test
+smoke-test-project/
