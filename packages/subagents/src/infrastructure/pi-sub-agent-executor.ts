@@ -1,6 +1,7 @@
 import { createAgentSession } from "@earendil-works/pi-coding-agent";
 import type { ISubAgentExecutor } from "../domain/sub-agent-executor.js";
 
+// Executes sub-agent tasks by spawning a dedicated Pi agent session with specialized context.
 export class PiSubAgentExecutor implements ISubAgentExecutor {
   constructor(
     private readonly cwd: string,

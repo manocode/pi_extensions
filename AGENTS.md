@@ -29,6 +29,7 @@ This file provides project-specific context and instructions for AI coding agent
     - Follow strict TypeScript typing.
     - Ensure `declaration` and `declarationMap` are maintained for library packages.
     - Use `NodeNext` module resolution for imports.
+    - **Class Documentation**: Every class must have a clear, sharp, and concise one-sentence comment above it. Focus on *responsibility* (what it does/why it exists) rather than *identity* (avoid `// The X class`).
 
 ## Constraints
 - Do not modify `package-lock.json` manually.
