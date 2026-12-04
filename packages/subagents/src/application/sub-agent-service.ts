@@ -19,7 +19,7 @@ export class SubAgentService {
       session.on(SubAgentEventType.UPDATE, onUpdate);
     }
 
-    const result = session.getLastResponse();
+    const result = session.getLastResponse() ?? "";
     await session.dispose();
     return result;
   }
