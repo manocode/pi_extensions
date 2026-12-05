@@ -15,6 +15,7 @@ class CollapsibleSubAgentBox extends Box {
         this._subAgentType = subAgentType;
         this._content = content;
         this._theme = theme;
+        this.setPaddingX(0);
         this.build();
     }
 
@@ -24,23 +25,23 @@ class CollapsibleSubAgentBox extends Box {
         const header = new Text(this._theme.style(`${toggleIcon} [Sub-Agent: ${this._subAgentType}]`, {
             fg: "accent",
             bold: true,
-        }));
-
+        }),0,0);
+        
         const children = [header];
         if (!this._expanded) {
-            children.push(new Text(this._theme.fg("dim", " (collapsed)")));
+            children.push(new Text(this._theme.fg("dim", " (collapsed)"),0,0));
         } else if (typeof this._content === 'string') {
-            children.push(new Text(this._content));
+            children.push(new Text(this._content,0,0));
         } else {
             const bodyChildren = (this._content as any[]).map(item => {
-                if (typeof item === 'string') return new Text(item);
-                if (item.type === 'text') return new Text(item.text);
+                if (typeof item === 'string') return new Text(item,0,0);
+                if (item.type === 'text') return new Text(item.text,0,0);
                 if (item.type === 'image') return new Text(this._theme.fg("dim", `[Image: ${item.url}]`));
-                return new Text(JSON.stringify(item));
+                return new Text(JSON.stringify(item),0,0);
             });
             children.push(...bodyChildren);
         }
-
+        
         this.addChild(new VStack(children, { gap: 0 }));
     }
 
