@@ -3,8 +3,8 @@ import { createSubAgentService } from "./subagent.js";
 import { Type } from "typebox";
 
 const subagentTool = defineTool({
-    name: "subagent_call",
-    label: "Call Sub-Agent",
+    name: "subagent",
+    label: "Sub-Agent",
     description: "Call a specialized sub-agent to perform a task. Use this when you need specific expertise defined in the project's sub-agents directory.",
     parameters: Type.Object({
         type: Type.String({ description: "The type/name of the sub-agent (e.g., 'security-expert')" }),
@@ -26,6 +26,8 @@ const subagentTool = defineTool({
             content: [{ type: "text", text: `Error: ${e.message}` }],
             details: {},
             };
+        } finally {
+            await service.dispose();
         }
     },
 });
@@ -48,6 +50,8 @@ const listSubAgentsTool = defineTool({
             content: [{ type: "text", text: `Error: ${e.message}` }],
             details: {},
         };
+        } finally {
+            await service.dispose();
         }
     }
 });

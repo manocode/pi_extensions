@@ -1,4 +1,4 @@
-import { EventEmitter } from "node:events";
+import { EventStream } from "./event-stream.js";
 
 export enum SubAgentEventType {
   UPDATE = "update",
@@ -10,16 +10,39 @@ export enum SubAgentEventType {
 
 export interface SubAgentSessionEvents {
   [SubAgentEventType.UPDATE]: (message: string) => void;
-  [SubAgentEventType.TOOL_CALL]: (tool: string, args: any) => void;
+  [SubAgentEventType.TOOL_CALL]: (tool: string, args: Record<string, any>) => void;
   [SubAgentEventType.REASONING]: (thought: string) => void;
   [SubAgentEventType.COMPLETE]: (result: string) => void;
   [SubAgentEventType.ERROR]: (error: Error) => void;
 }
 
-// Manages the lifecycle and interaction with a running sub-agent session.
-export abstract class SubAgentSession extends EventEmitter {
+/**
+ * Manages the lifecycle and interaction with a running sub-agent session.
+ */
+export abstract class SubAgentSession {
+  protected readonly eventStream = new EventStream<SubAgentSessionEvents>();
+
+  // Registers an event listener.
+  on<K extends keyof SubAgentSessionEvents>(event: K, callback: SubAgentSessionEvents[K]): void {
+    this.eventStream.on(event, callback);
+  }
+
+  // Removes an event listener.
+  off<K extends keyof SubAgentSessionEvents>(event: K, callback: SubAgentSessionEvents[K]): void {
+    this.eventStream.off(event, callback);
+  }
+
+  // Triggers an event.
+  emit<K extends keyof SubAgentSessionEvents>(event: K, ...args: Parameters<SubAgentSessionEvents[K]>): void {
+    this.eventStream.emit(event, ...args);
+  }
+
+  // Sends a prompt to the sub-agent session.
   abstract sendPrompt(prompt: string): Promise<string>;
+  // Signals the sub-agent to stop processing.
   abstract stop(): Promise<void>;
+  // Releases session resources.
   abstract dispose(): Promise<void>;
+  // Retrieves the last result produced by the sub-agent.
   abstract getLastResponse(): string | undefined;
 }

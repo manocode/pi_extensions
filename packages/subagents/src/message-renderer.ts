@@ -1,9 +1,62 @@
 import type { MessageRenderer } from "@earendil-works/pi-coding-agent";
-import { Box, Text } from "@earendil-works/pi-tui";
+import { Box, Text, VStack, Component, TuiMouseEvent } from "@earendil-works/pi-tui";
 
-export const subAgentMessageRenderer: MessageRenderer = (message, options, theme) => {
+/**
+ * A component that manages its own expanded/collapsed state via mouse clicks.
+ */
+class CollapsibleSubAgentBox extends Box {
+    private _expanded = false;
+    private _subAgentType: string;
+    private _content: string | any[];
+    private _theme: any;
+
+    constructor(subAgentType: string, content: string | any[], theme: any) {
+        super(1, 1, (text) => theme.bg("customMessageBg", text));
+        this._subAgentType = subAgentType;
+        this._content = content;
+        this._theme = theme;
+        this.build();
+    }
+
+    private build() {
+        this.clear();
+        const toggleIcon = this._expanded ? "▼" : "▶";
+        const header = new Text(this._theme.style(`${toggleIcon} [Sub-Agent: ${this._subAgentType}]`, {
+            fg: "accent",
+            bold: true,
+        }));
+
+        const children = [header];
+        if (!this._expanded) {
+            children.push(new Text(this._theme.fg("dim", " (collapsed)")));
+        } else if (typeof this._content === 'string') {
+            children.push(new Text(this._content));
+        } else {
+            const bodyChildren = (this._content as any[]).map(item => {
+                if (typeof item === 'string') return new Text(item);
+                if (item.type === 'text') return new Text(item.text);
+                if (item.type === 'image') return new Text(this._theme.fg("dim", `[Image: ${item.url}]`));
+                return new Text(JSON.stringify(item));
+            });
+            children.push(...bodyChildren);
+        }
+
+        this.addChild(new VStack(children, { gap: 0 }));
+    }
+
+    override handleMouse(event: TuiMouseEvent): any {
+        // Toggle expansion on click
+        if (event.type !== 'click') {
+            return { handled: false };
+        }
+        this._expanded = !this._expanded;
+        this.build();
+        return { handled: true };
+    }
+}
+
+// Renders sub-agent responses with a distinct visual style and internal collapsible state.
+export const subAgentMessageRenderer: MessageRenderer = (message, _options, theme) => {
     const subAgentType = (message.details as any)?.subAgentType ?? "sub-agent";
-    const box = new Box(1, 1, (text) => theme.bg("customMessageBg", text));
-    box.addChild(new Text(`${theme.bold(`[Sub-Agent: ${subAgentType}]`)}\n${message.content}`));
-    return box;
+    return new CollapsibleSubAgentBox(subAgentType, message.content, theme);
 };

@@ -5,7 +5,10 @@ import { createSubAgentService } from "./subagent.js";
 import { SubAgentCommand } from "./commands.js";
 import { InputHandler} from "./handlers.js";
 
+// Initializes the sub-agents extension by registering renderers, commands, tools, and input handlers.
 export default async function (pi: ExtensionAPI) {
+  pi.registerMessageRenderer("subagent", subAgentMessageRenderer);
+
   // Register dynamic commands for each sub-agent to enable /subagent:name autocomplete
   try {
     const service = createSubAgentService({});
@@ -18,10 +21,8 @@ export default async function (pi: ExtensionAPI) {
     console.error(`[subagents] Failed to register dynamic commands: ${e}`);
   }
 
-  pi.registerMessageRenderer("subagent", subAgentMessageRenderer);
-  
   pi.on("input", (event, ctx) => InputHandler(event, ctx, pi));
-  
+
   pi.registerTool(subagentTool);
   pi.registerTool(listSubAgentsTool);
 }

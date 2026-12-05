@@ -1,9 +1,10 @@
 import type { InputEvent, ExtensionAPI, ExtensionCommandContext, ExtensionContext,ExtensionHandler,InputEventResult } from "@earendil-works/pi-coding-agent";
 import { createSubAgentService } from "./subagent.js";
 
+// Handles the /subagent command from the UI.
 export async function SubagentCommandHandler(args: string, ctx: ExtensionCommandContext, pi: ExtensionAPI, handle: string) {
   if (!args) {
-    ctx.ui.notify(`Usage: /subagent:${handle} [task]`, "info");
+    ctx.ui.notify(`Usage: /subagent:${handle} [task]`, "warning");
     return;
   }
   await handleSubAgentCall(handle, args, ctx, pi);
@@ -12,6 +13,7 @@ export async function SubagentCommandHandler(args: string, ctx: ExtensionCommand
 // --- Mention Grammar ---
 const SLASH_SUBAGENT_SEND = /^\/subagent:([\w-]+)\s+([\s\S]+)$/;
 
+// Parses /subagent mention grammar from input text.
 function parseSlashSubagent(text: string) {
   const match = SLASH_SUBAGENT_SEND.exec(text);
   if (!match) return null;
@@ -19,8 +21,8 @@ function parseSlashSubagent(text: string) {
   return message ? { handle: match[1], message } : null;
 }
 
+// Intercepts user input to detect sub-agent mentions.
 export async function InputHandler(event: InputEvent, ctx: ExtensionContext, pi: ExtensionAPI) {
-  // Try /subagent:mention
   const slashMention = parseSlashSubagent(event.text);
   if (slashMention) {
     return await handleSubAgentCall(slashMention.handle, slashMention.message, ctx, pi);
@@ -28,23 +30,26 @@ export async function InputHandler(event: InputEvent, ctx: ExtensionContext, pi:
   return { action: "continue" as const };
 }
 
+// Orchestrates the call to a sub-agent and reports the result to the UI.
 export async function handleSubAgentCall(subAgentType: string, task: string, ctx: ExtensionContext | ExtensionCommandContext, pi: ExtensionAPI) {
+  const service = createSubAgentService(ctx);
   try {
-    const service = createSubAgentService(ctx);
     const result = await service.callSubAgent(subAgentType, task, (msg) => {
-    ctx.ui.notify(msg, "info");
+        ctx.ui.notify(msg, "info");
     });
 
     await pi.sendMessage({
-    customType: "subagent",
-    content: result,
-    display: true,
-    details: { subAgentType },
+      customType: "subagent",
+      content: result,
+      display: true,
+      details: { subAgentType },
     }, { triggerTurn: false });
 
     return { action: "handled" as const };
   } catch (e: any) {
     ctx.ui.notify(`Sub-agent error: ${e.message}`, "error");
     return { action: "handled" as const };
+  } finally {
+    await service.dispose();
   }
 }
