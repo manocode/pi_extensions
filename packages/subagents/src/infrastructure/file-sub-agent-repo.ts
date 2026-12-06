@@ -7,6 +7,7 @@ import type { SubAgent } from "../domain/sub-agent.js";
 export class FileSubAgentRepository implements ISubAgentRepository {
   constructor(private readonly baseDir: string) {}
 
+  // Retrieves a sub-agent by its directory name.
   async findById(type: string): Promise<SubAgent | null> {
     const filePath = join(this.baseDir, type, "SUBAGENT.md");
     try {
@@ -17,6 +18,7 @@ export class FileSubAgentRepository implements ISubAgentRepository {
     }
   }
 
+  // Lists all sub-agents found in the base directory.
   async findAll(): Promise<SubAgent[]> {
     try {
       const entries = await readdir(this.baseDir, { withFileTypes: true });
@@ -40,6 +42,7 @@ export class FileSubAgentRepository implements ISubAgentRepository {
     }
   }
 
+  // Parses a SUBAGENT.md file into a SubAgent object.
   private parseMarkdown(content: string, defaultName: string): SubAgent {
     const frontmatterRegex = /^---\s*\n([\s\S]*?)\n---\s*\n?/;
     const match = content.match(frontmatterRegex);
@@ -62,6 +65,7 @@ export class FileSubAgentRepository implements ISubAgentRepository {
         name: metadata.name || defaultName,
         description: metadata.description || "",
         context: context,
+        model: metadata.model,
       };
     }
 
