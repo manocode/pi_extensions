@@ -34,6 +34,7 @@ This file provides project-specific context and instructions for AI coding agent
     - **Class Documentation**: Every class must have a clear, sharp, and concise one-sentence comment above it. Focus on *responsibility* (what it does/why it exists) rather than *identity* (avoid `// The X class`).
 
 ## Constraints
+- Do not modify `node_modules` directory.
 - Do not modify `package-lock.json` manually.
 - Ensure new packages are added to the `workspaces` array in the root `package.json` if necessary (though `packages/*` already covers most cases).
 - Maintain consistency with existing extension patterns found in the `packages/` directory.

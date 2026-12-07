@@ -7,7 +7,7 @@ import type { SubAgent } from "../domain/sub-agent.js";
 export class FileSubAgentRepository implements ISubAgentRepository {
   constructor(private readonly baseDir: string) {}
 
-  // Retrieves a sub-agent by its directory name.
+  // Retrieves a sub-agent by its ID (directory name).
   async findById(type: string): Promise<SubAgent | null> {
     const filePath = join(this.baseDir, type, "SUBAGENT.md");
     try {
@@ -62,6 +62,7 @@ export class FileSubAgentRepository implements ISubAgentRepository {
       const context = content.replace(frontmatterRegex, "").trim();
       
       return {
+        id: defaultName,
         name: metadata.name || defaultName,
         description: metadata.description || "",
         context: context,
@@ -89,6 +90,7 @@ export class FileSubAgentRepository implements ISubAgentRepository {
     const context = currentLine < lines.length ? lines.slice(currentLine).join("\n\n") : "";
 
     return { 
+      id: defaultName,
       name: defaultName, 
       description, 
       context 

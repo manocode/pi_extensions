@@ -1,5 +1,6 @@
 import type { InputEvent, ExtensionAPI, ExtensionCommandContext, ExtensionContext,ExtensionHandler,InputEventResult } from "@earendil-works/pi-coding-agent";
 import { createSubAgentService } from "./subagent.js";
+import { SubAgentEventType } from "./domain/sub-agent-session.js";
 
 // Handles the /subagent command from the UI.
 export async function SubagentCommandHandler(args: string, ctx: ExtensionCommandContext, pi: ExtensionAPI, handle: string) {
@@ -33,10 +34,19 @@ export async function InputHandler(event: InputEvent, ctx: ExtensionContext, pi:
 // Orchestrates the call to a sub-agent and reports the result to the UI.
 export async function handleSubAgentCall(subAgentType: string, task: string, ctx: ExtensionContext | ExtensionCommandContext, pi: ExtensionAPI) {
   const service = createSubAgentService(ctx);
+  let outputBuffer = "";
+  
   try {
-    const result = await service.callSubAgent(subAgentType, task, (msg) => {
-        ctx.ui.notify(msg, "info");
+    const result = await service.callSubAgent(subAgentType, task, (event) => {
+        if (event.type === SubAgentEventType.TEXT_DELTA) {
+            outputBuffer += event.message;
+        } else {
+            outputBuffer += `\\n[${event.type}] ${event.message}\\n`;
+        }
+        ctx.ui.setWidget("subagent-output", [outputBuffer]);
     });
+
+    ctx.ui.setWidget("subagent-output", undefined);
 
     await pi.sendMessage({
       customType: "subagent",
@@ -47,6 +57,7 @@ export async function handleSubAgentCall(subAgentType: string, task: string, ctx
 
     return { action: "handled" as const };
   } catch (e: any) {
+    ctx.ui.setWidget("subagent-output", undefined);
     ctx.ui.notify(`Sub-agent error: ${e.message}`, "error");
     return { action: "handled" as const };
   } finally {
