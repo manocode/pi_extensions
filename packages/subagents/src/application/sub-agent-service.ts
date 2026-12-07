@@ -21,7 +21,7 @@ export class SubAgentService {
   }
 
   // Executes a task using a sub-agent and cleans up the session immediately.
-  async callSubAgent(type: string, task: string, onUpdate?: (message: string) => void): Promise<string> {
+  async callSubAgent(type: string, task: string, onUpdate?: (event: { type: SubAgentEventType, message: string }) => void): Promise<string> {
     const { sessionId, session } = await this.startSubAgent(type, task, onUpdate);
     const result = session.getLastResponse() ?? "";
     await this.sessionManager.delete(sessionId);
@@ -29,7 +29,7 @@ export class SubAgentService {
   }
 
   // Initiates a sub-agent session for a given task.
-  async startSubAgent(type: string, task: string, onUpdate?: (message: string) => void): Promise<{ sessionId: string, session: SubAgentSession }> {
+  async startSubAgent(type: string, task: string, onUpdate?: (event: { type: SubAgentEventType, message: string }) => void): Promise<{ sessionId: string, session: SubAgentSession }> {
     const agent = await this.repo.findById(type);
     if (!agent) {
       throw new SubAgentNotFoundException(type);

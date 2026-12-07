@@ -15,7 +15,23 @@ export class PiSubAgentSession extends SubAgentSession {
   async sendPrompt(prompt: string): Promise<string> {
     try {
       this.emit(SubAgentEventType.UPDATE, `Sending prompt to ${this.agentName}...`);
+      
+      const unsubscribe = this.session.subscribe((event) => {
+        if (event.type === "message_update") {
+          const msg = event.assistantMessageEvent;
+          if (msg.type === "text_delta") {
+            this.emit(SubAgentEventType.TEXT_DELTA, msg.delta);
+          } else if (msg.type === "tool_call") {
+            this.emit(SubAgentEventType.TOOL_CALL, msg.toolName, msg.arguments);
+          } else if (msg.type === "reasoning_delta") {
+            this.emit(SubAgentEventType.REASONING, msg.delta);
+          }
+        }
+      });
+
       await this.session.prompt(prompt);
+      unsubscribe();
+      
       const result = this.session.getLastAssistantText();
       this.emit(SubAgentEventType.COMPLETE, result || "No response from sub-agent.");
       return result || "No response from sub-agent.";

@@ -13,8 +13,8 @@ const subagentTool = defineTool({
     execute: async (_toolCallId, params, _signal, _onUpdate, ctx) => {
         const service = createSubAgentService(ctx);
         try {
-            const result = await service.callSubAgent(params.type, params.task, (msg) => {
-            _onUpdate?.({ content: [{ type: "text", text: msg }], details: undefined });
+            const result = await service.callSubAgent(params.type, params.task, (event) => {
+            _onUpdate?.({ content: [{ type: "text", text: event.message }], details: undefined });
             });
             return {
             content: [{ type: "text", text: result }],
@@ -42,7 +42,7 @@ const listSubAgentsTool = defineTool({
         try {
         const list = await service.listSubAgents();
         return {
-            content: [{ type: "text", text: list.length > 0 ? list.map(a => a.name).join("\n") : "No sub-agents found." }],
+            content: [{ type: "text", text: list.length > 0 ? list.map(a => a.id).join("\n") : "No sub-agents found." }],
             details: {},
         };
         } catch (e: any) {

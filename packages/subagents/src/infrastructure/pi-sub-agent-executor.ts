@@ -32,7 +32,10 @@ export class PiSubAgentExecutor implements ISubAgentExecutor {
       const piSession = new PiSubAgentSession(session, agent.name);
       
       if (onUpdate) {
-        piSession.on(SubAgentEventType.UPDATE, onUpdate);
+        piSession.on(SubAgentEventType.UPDATE, (msg) => onUpdate({ type: SubAgentEventType.UPDATE, message: msg }));
+        piSession.on(SubAgentEventType.TEXT_DELTA, (delta) => onUpdate({ type: SubAgentEventType.TEXT_DELTA, message: delta }));
+        piSession.on(SubAgentEventType.REASONING, (thought) => onUpdate({ type: SubAgentEventType.REASONING, message: thought }));
+        piSession.on(SubAgentEventType.TOOL_CALL, (tool) => onUpdate({ type: SubAgentEventType.TOOL_CALL, message: `Calling tool ${tool}...` }));
       }
 
       const systemPrompt = `You are the ${agent.name} sub-agent.

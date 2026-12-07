@@ -2,6 +2,7 @@ import { EventStream } from "./event-stream.js";
 
 export enum SubAgentEventType {
   UPDATE = "update",
+  TEXT_DELTA = "textDelta",
   TOOL_CALL = "toolCall",
   REASONING = "reasoning",
   COMPLETE = "complete",
@@ -10,6 +11,7 @@ export enum SubAgentEventType {
 
 export interface SubAgentSessionEvents {
   [SubAgentEventType.UPDATE]: (message: string) => void;
+  [SubAgentEventType.TEXT_DELTA]: (delta: string) => void;
   [SubAgentEventType.TOOL_CALL]: (tool: string, args: Record<string, any>) => void;
   [SubAgentEventType.REASONING]: (thought: string) => void;
   [SubAgentEventType.COMPLETE]: (result: string) => void;
