@@ -40,8 +40,12 @@ export async function handleSubAgentCall(subAgentType: string, task: string, ctx
     const result = await service.callSubAgent(subAgentType, task, (event) => {
         if (event.type === SubAgentEventType.TEXT_DELTA) {
             outputBuffer += event.message;
+        } else if (event.type === SubAgentEventType.REASONING) {
+            outputBuffer += `\n\n💭 *Reasoning*: ${event.message}\n`;
+        } else if (event.type === SubAgentEventType.TOOL_CALL) {
+            outputBuffer += `\n\n🛠️ *Tool Call*: ${event.message}\n`;
         } else {
-            outputBuffer += `\\n[${event.type}] ${event.message}\\n`;
+            outputBuffer += `\n\nℹ️ *${event.type}*: ${event.message}\n`;
         }
         ctx.ui.setWidget("subagent-output", [outputBuffer]);
     });

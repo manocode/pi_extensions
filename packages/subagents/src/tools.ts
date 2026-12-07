@@ -1,5 +1,5 @@
 import { defineTool } from "@earendil-works/pi-coding-agent";
-import { createSubAgentService } from "./subagent.js";
+import { getOrCreateSubAgentService } from "./subagent.js";
 import { Type } from "typebox";
 
 const subagentTool = defineTool({
@@ -11,7 +11,7 @@ const subagentTool = defineTool({
         task: Type.String({ description: "The task for the sub-agent to perform" }),
     }),
     execute: async (_toolCallId, params, _signal, _onUpdate, ctx) => {
-        const service = createSubAgentService(ctx);
+        const service = getOrCreateSubAgentService(ctx);
         try {
             const result = await service.callSubAgent(params.type, params.task, (event) => {
             _onUpdate?.({ content: [{ type: "text", text: event.message }], details: undefined });
@@ -26,8 +26,6 @@ const subagentTool = defineTool({
             content: [{ type: "text", text: `Error: ${e.message}` }],
             details: {},
             };
-        } finally {
-            await service.dispose();
         }
     },
 });
@@ -38,7 +36,7 @@ const listSubAgentsTool = defineTool({
     description: "List all available sub-agents defined in the project.",
     parameters: Type.Object({}),
     execute: async (_toolCallId, _params, _signal, _onUpdate, ctx) => {
-        const service = createSubAgentService(ctx);
+        const service = getOrCreateSubAgentService(ctx);
         try {
         const list = await service.listSubAgents();
         return {
@@ -50,8 +48,6 @@ const listSubAgentsTool = defineTool({
             content: [{ type: "text", text: `Error: ${e.message}` }],
             details: {},
         };
-        } finally {
-            await service.dispose();
         }
     }
 });

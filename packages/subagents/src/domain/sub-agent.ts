@@ -5,4 +5,6 @@ export interface SubAgent {
   description: string;
   context: string;
   model?: string;
+  systemPrompt?: string;
+  allowedTools?: string[];
 }

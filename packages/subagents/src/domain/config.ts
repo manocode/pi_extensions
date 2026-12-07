@@ -24,6 +24,11 @@ export interface SubAgentServiceConfig {
    * Default: 5 minutes (300000 ms).
    */
   pruneInterval?: number;
+  /**
+   * Maximum number of concurrent sub-agent sessions.
+   * Default: 10.
+   */
+  maxConcurrentSessions?: number;
 }
 
 /**
@@ -33,6 +38,7 @@ export interface SubAgentServiceContext {
   cwd?: string;
   model?: string | { id: string };
   modelId?: string;
+  provider?: string;
   sessionTtl?: number;
   pruneInterval?: number;
 }
@@ -46,4 +52,5 @@ export const DEFAULT_SUB_AGENT_CONFIG: Required<SubAgentServiceConfig> = {
   modelId: '',
   sessionTtl: 30 * 60 * 1000,
   pruneInterval: 5 * 60 * 1000,
+  maxConcurrentSessions: 10,
 };
