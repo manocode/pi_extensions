@@ -9,14 +9,14 @@ import { SubAgentEventType } from "../domain/sub-agent-session.js";
 export class PiSubAgentExecutor implements ISubAgentExecutor {
   constructor(
     private readonly cwd: string,
-    private readonly model?: any,
+    private readonly model?: string | { id: string },
     private readonly provider?: string
   ) {}
 
   // Spawns a Pi agent session with sub-agent context and starts the task.
-  async createSession(agent: SubAgent, task: string, onUpdate?: (message: string) => void) {
+  async createSession(agent: SubAgent, task: string, onUpdate?: (event: { type: SubAgentEventType, message: string }) => void) {
     try {
-      const options: any = { cwd: this.cwd };
+      const options: { cwd: string; model?: string | { id: string }; provider?: string } = { cwd: this.cwd };
       
       // Prioritize the model defined in the sub-agent's YAML header, 
       // then fall back to the model provided by the calling agent.
@@ -38,18 +38,33 @@ export class PiSubAgentExecutor implements ISubAgentExecutor {
         piSession.on(SubAgentEventType.TOOL_CALL, (tool) => onUpdate({ type: SubAgentEventType.TOOL_CALL, message: `Calling tool ${tool}...` }));
       }
 
-      const systemPrompt = `You are the ${agent.name} sub-agent.
-    Description: ${agent.description}
-    Context: ${agent.context}
+      const baseSystemPrompt = agent.systemPrompt ?? `You are the ${agent.name} sub-agent, a specialized AI expert.
 
-    Solve the following task carefully.`;
+### Role & Expertise
+${agent.description}
+
+### Specialized Context
+${agent.context}
+
+### Instructions
+1. **Role Adherence**: Operate strictly within your defined expertise. Use the provided specialized context to inform your decisions and responses.
+2. **Priority**: Prioritize the information in the "Specialized Context" over your general training data when they conflict.
+3. **Execution**: Analyze the task carefully. If the task is complex, break it down into logical steps before providing the final answer.
+4. **Output**: Be precise, concise, and technically accurate.`;
+      
+      const toolsInstruction = agent.allowedTools 
+        ? `\n\n### Allowed Tools\nYou are restricted to using only the following tools: ${agent.allowedTools.join(", ")}. Do not attempt to use any other tools.`
+        : "";
+
+      const systemPrompt = `${baseSystemPrompt}${toolsInstruction}\n\nSolve the following task carefully.`;
       
       // Start the initial task
       await piSession.sendPrompt(`${systemPrompt}\n\nTask: ${task}`);
       
       return piSession;
-    } catch (error: any) {
-      throw new TransientExecutionError(`Failed to create session for sub-agent ${agent.name}: ${error.message}`, error);
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw new TransientExecutionError(`Failed to create session for sub-agent ${agent.name}: ${message}`, error as Error);
     }
   }
 }

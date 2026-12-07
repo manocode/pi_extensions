@@ -35,9 +35,10 @@ export class PiSubAgentSession extends SubAgentSession {
       const result = this.session.getLastAssistantText();
       this.emit(SubAgentEventType.COMPLETE, result || "No response from sub-agent.");
       return result || "No response from sub-agent.";
-    } catch (error: any) {
-      this.emit(SubAgentEventType.ERROR, error);
-      throw new TransientExecutionError(`Sub-agent ${this.agentName} failed to respond: ${error.message}`, error);
+    } catch (error: unknown) {
+      this.emit(SubAgentEventType.ERROR, error instanceof Error ? error : new Error(String(error)));
+      const message = error instanceof Error ? error.message : String(error);
+      throw new TransientExecutionError(`Sub-agent ${this.agentName} failed to respond: ${message}`, error as Error);
     }
   }
 

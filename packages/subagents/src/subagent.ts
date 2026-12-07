@@ -5,19 +5,17 @@ import { findProjectRoot } from "./utils.js";
 import { join } from "node:path";
 import { SubAgentServiceConfig, SubAgentServiceContext, DEFAULT_SUB_AGENT_CONFIG } from "./domain/config.js";
 
+const serviceCache = new WeakMap<SubAgentServiceContext, SubAgentService>();
+
 // Initializes and configures a SubAgentService with the provided context.
 export function createSubAgentService(ctx: SubAgentServiceContext) {
-  const modelFromCtx = (ctx as any).model;
-  const modelIdFromCtx = (ctx as any).modelId;
-  const providerFromCtx = (ctx as any).provider;
-  
-  // Use the model object from ctx if available, otherwise resolve to a string
-  const modelValue = modelFromCtx || (modelIdFromCtx || DEFAULT_SUB_AGENT_CONFIG.model);
+  // Resolve the model value: prefer ctx.model, then ctx.modelId, then default.
+  const modelValue = ctx.model || ctx.modelId || DEFAULT_SUB_AGENT_CONFIG.model;
 
   const config: SubAgentServiceConfig = {
     cwd: ctx.cwd,
-    model: typeof modelValue === 'string' ? modelValue : (modelValue as any)?.id,
-    modelId: modelIdFromCtx,
+    model: typeof modelValue === 'string' ? modelValue : (modelValue as { id: string })?.id,
+    modelId: ctx.modelId,
     sessionTtl: ctx.sessionTtl,
     pruneInterval: ctx.pruneInterval,
   };
@@ -26,7 +24,17 @@ export function createSubAgentService(ctx: SubAgentServiceContext) {
   const projectRoot = findProjectRoot(cwd) || cwd;
   const repo = new FileSubAgentRepository(join(projectRoot, ".pi", "subagents"));
   
-  // Pass the full modelValue (could be string or object) and provider
-  const executor = new PiSubAgentExecutor(cwd, modelValue as any, providerFromCtx);
+  // Pass the model value and provider from context if available
+  const executor = new PiSubAgentExecutor(cwd, modelValue as string | { id: string }, ctx.provider);
   return new SubAgentService(repo, executor, config);
+}
+
+// Retrieves an existing SubAgentService for the given context, or creates a new one.
+export function getOrCreateSubAgentService(ctx: SubAgentServiceContext): SubAgentService {
+  let service = serviceCache.get(ctx);
+  if (!service) {
+    service = createSubAgentService(ctx);
+    serviceCache.set(ctx, service);
+  }
+  return service;
 }

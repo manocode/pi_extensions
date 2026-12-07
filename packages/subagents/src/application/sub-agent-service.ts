@@ -4,13 +4,14 @@ import type { ISubAgentExecutor } from "../domain/sub-agent-executor.js";
 import { SubAgentSession, SubAgentEventType } from "../domain/sub-agent-session.js";
 import { SessionManager } from "./session-manager.js";
 import { SubAgentServiceConfig, DEFAULT_SUB_AGENT_CONFIG } from "../domain/config.js";
-import { SubAgentNotFoundException, SubAgentSessionNotFoundException } from "../domain/errors.js";
+import { SubAgentNotFoundException, SubAgentSessionNotFoundException, SubAgentQuotaError } from "../domain/errors.js";
 
 /**
  * Coordinates the discovery, retrieval, and execution of specialized sub-agents.
  */
 export class SubAgentService {
   private readonly sessionManager: SessionManager;
+  private readonly maxSessions: number;
 
   constructor(
     private readonly repo: ISubAgentRepository,
@@ -18,6 +19,7 @@ export class SubAgentService {
     config: SubAgentServiceConfig = DEFAULT_SUB_AGENT_CONFIG
   ) {
     this.sessionManager = new SessionManager(config);
+    this.maxSessions = config.maxConcurrentSessions ?? DEFAULT_SUB_AGENT_CONFIG.maxConcurrentSessions;
   }
 
   // Executes a task using a sub-agent and cleans up the session immediately.
@@ -33,6 +35,10 @@ export class SubAgentService {
     const agent = await this.repo.findById(type);
     if (!agent) {
       throw new SubAgentNotFoundException(type);
+    }
+
+    if (this.sessionManager.getActiveSessionCount() >= this.maxSessions) {
+      throw new SubAgentQuotaError(this.maxSessions);
     }
 
     const session = await this.executor.createSession(agent, task, onUpdate);

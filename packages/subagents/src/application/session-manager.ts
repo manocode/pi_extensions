@@ -63,4 +63,9 @@ export class SessionManager {
     const sessionIds = Array.from(this.sessions.keys());
     await Promise.all(sessionIds.map(id => this.delete(id)));
   }
+
+  // Returns the number of active sessions.
+  getActiveSessionCount(): number {
+    return this.sessions.size;
+  }
 }

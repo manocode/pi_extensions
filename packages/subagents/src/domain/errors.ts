@@ -28,6 +28,24 @@ export class SubAgentSessionNotFoundException extends SubAgentDomainError {
 }
 
 /**
+ * Exception thrown when the maximum number of concurrent sessions is reached.
+ */
+export class SubAgentQuotaError extends SubAgentDomainError {
+  constructor(limit: number) {
+    super(`Sub-agent quota exceeded. Maximum of ${limit} concurrent sessions allowed.`);
+  }
+}
+
+/**
+ * Exception thrown when a sub-agent session times out.
+ */
+export class SubAgentTimeoutError extends SubAgentDomainError {
+  constructor(timeoutMs: number) {
+    super(`Sub-agent session timed out after ${timeoutMs}ms.`);
+  }
+}
+
+/**
  * Exception thrown when a sub-agent execution fails due to a recoverable error.
  */
 export class TransientExecutionError extends SubAgentDomainError {
