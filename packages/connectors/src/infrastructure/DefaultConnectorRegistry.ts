@@ -7,7 +7,7 @@ export class DefaultConnectorRegistry implements ConnectorRegistry {
   private connectors = new Map<string, BaseConnector>();
 
   register(connector: BaseConnector): void {
-    this.connectors.set(connector.id, connector);
+    this.connectors.set(connector.connectorId, connector);
   }
 
   getConnector(id: string): BaseConnector | undefined {

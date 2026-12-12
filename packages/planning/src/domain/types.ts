@@ -5,7 +5,10 @@ export interface PlanStep {
   readonly id: string;
   readonly description: string;
   readonly status: 'pending' | 'in-progress' | 'completed' | 'failed';
-  readonly result?: any;
+  readonly input?: any;
+  readonly output?: any;
+  readonly startTime?: Date;
+  readonly endTime?: Date;
   readonly error?: string;
 }
 
@@ -23,4 +26,5 @@ export interface Plan {
  */
 export interface Planner {
   createPlan(goal: string): Promise<Plan>;
+  updatePlan(planId: string, updates: Partial<Plan>): Promise<Plan>;
 }

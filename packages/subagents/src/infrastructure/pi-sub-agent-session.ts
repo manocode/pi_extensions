@@ -24,7 +24,10 @@ export class PiSubAgentSession extends SubAgentSession {
           if (msg.type === "text_delta") {
             this.emit(SubAgentEventType.TEXT_DELTA, msg.delta);
           } else if (msg.type === "toolcall_start") {
-            this.emit(SubAgentEventType.TOOL_CALL, (msg.partial as any).toolName, (msg.partial as any).arguments);
+            const toolCall = (msg.partial as any)?.content?.[(msg as any).contentIndex];
+            const toolName = (msg as any).toolName || toolCall?.name;
+            const args = (msg as any).args || toolCall?.arguments;
+            this.emit(SubAgentEventType.TOOL_CALL, toolName, args);
           } else if (msg.type === "thinking_delta") {
             this.emit(SubAgentEventType.REASONING, msg.delta);
           }

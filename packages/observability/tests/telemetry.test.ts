@@ -1,9 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
-import { ConsoleTelemetryClient } from '../src/infrastructure/ConsoleTelemetryClient.js';
+import { DefaultTelemetryClient } from '../src/infrastructure/DefaultTelemetryClient.js';
 
-describe('ConsoleTelemetryClient', () => {
+describe('DefaultTelemetryClient', () => {
   it('should start and end a span', () => {
-    const client = new ConsoleTelemetryClient();
+    const client = new DefaultTelemetryClient();
     const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
 
     const span = client.startSpan('test-span', { attributes: { key: 'value' } });
@@ -18,7 +18,7 @@ describe('ConsoleTelemetryClient', () => {
   });
 
   it('should log messages', () => {
-    const client = new ConsoleTelemetryClient();
+    const client = new DefaultTelemetryClient();
     const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
 
     client.log('test-message', { info: 'detail' });

@@ -1,2 +1,2 @@
-export * from './domain/tool.js';
-export * from './application/tool-registry.js';
+export * from './domain/types.js';
+export * from './infrastructure/DefaultToolRegistry.js';

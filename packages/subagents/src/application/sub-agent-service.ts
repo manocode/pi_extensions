@@ -25,10 +25,10 @@ export class SubAgentService {
   }
 
   // Executes a task using a sub-agent and cleans up the session immediately.
-  async callSubAgent(type: string, task: string, onUpdate?: (event: { type: SubAgentEventType, message: string }) => void): Promise<string> {
+  async callSubAgent(type: string, task: string, onUpdate?: (event: { type: SubAgentEventType, message: string }) => void, identityId?: string): Promise<string> {
     const span = this.telemetry.startSpan(`callSubAgent:${type}`, { attributes: { task } });
     try {
-      const { sessionId, session } = await this.startSubAgent(type, task, onUpdate);
+      const { sessionId, session } = await this.startSubAgent(type, task, onUpdate, identityId);
       const result = session.getLastResponse() ?? "";
       await this.sessionManager.delete(sessionId);
       return result;
@@ -38,7 +38,7 @@ export class SubAgentService {
   }
 
   // Initiates a sub-agent session for a given task.
-  async startSubAgent(type: string, task: string, onUpdate?: (event: { type: SubAgentEventType, message: string }) => void): Promise<{ sessionId: string, session: SubAgentSession }> {
+  async startSubAgent(type: string, task: string, onUpdate?: (event: { type: SubAgentEventType, message: string }) => void, identityId?: string): Promise<{ sessionId: string, session: SubAgentSession }> {
     const agent = await this.repo.findById(type);
     if (!agent) {
       throw new SubAgentNotFoundException(type);
@@ -48,7 +48,7 @@ export class SubAgentService {
       throw new SubAgentQuotaError(this.maxSessions);
     }
 
-    const session = await this.executor.createSession(agent, task, { onUpdate });
+    const session = await this.executor.createSession(agent, task, { onUpdate, identityId });
     const sessionId = `${type}-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
     this.sessionManager.set(sessionId, session);
     
