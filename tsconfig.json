@@ -28,6 +28,7 @@
     { "path": "./packages/evaluation" },
     { "path": "./packages/memory" },
     { "path": "./packages/subagents" },
-    { "path": "./packages/workflows" }
+    { "path": "./packages/workflows" },
+    { "path": "./packages/graphs" }
   ]
 }

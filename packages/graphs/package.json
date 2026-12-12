@@ -1,0 +1,31 @@
+{
+  "name": "@pi-extensions/graphs",
+  "version": "0.1.0",
+  "description": "Non-linear orchestration for Pi tasks using graphs",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "keywords": [
+    "pi-package",
+    "graphs",
+    "orchestration"
+  ],
+  "pi": {
+    "extensions": [
+      "./src/index.ts"
+    ]
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run tests"
+  },
+  "dependencies": {
+    "@pi-extensions/subagents": "*",
+    "@pi-extensions/workflows": "*",
+    "js-yaml": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/js-yaml": "^4.0.0",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.0.0"
+  }
+}
