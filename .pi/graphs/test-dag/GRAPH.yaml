@@ -1,0 +1,25 @@
+name: "Test DAG"
+initialNode: "start"
+nodes:
+  - id: "start"
+    type: "subagent"
+    config:
+      subagent:
+        agentName: "coder"
+        prompt: "Analyze this input: {{input}}"
+  - id: "process"
+    type: "workflow"
+    config:
+      workflow:
+        workflowName: "test-workflow"
+        input: "Processed: {{input}}"
+  - id: "end"
+    type: "output"
+    config:
+      output:
+        message: "DAG Execution Finished for {{input}}"
+edges:
+  - from: "start"
+    to: "process"
+  - from: "process"
+    to: "end"
