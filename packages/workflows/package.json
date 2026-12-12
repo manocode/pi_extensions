@@ -18,7 +18,7 @@
   },
   "dependencies": {
     "js-yaml": "^4.1.0",
-    "@pi-extensions/subagents": "workspace:*"
+    "@pi-extensions/subagents": "*"
   },
   "devDependencies": {
     "@types/js-yaml": "^4.0.0",

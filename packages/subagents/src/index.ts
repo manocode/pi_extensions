@@ -5,6 +5,8 @@ import { createSubAgentService } from "./subagent.js";
 import { SubAgentCommand } from "./commands.js";
 import { InputHandler} from "./handlers.js";
 
+export { createSubAgentService };
+
 // Initializes the sub-agents extension by registering renderers, commands, tools, and input handlers.
 export default async function (pi: ExtensionAPI) {
   pi.registerMessageRenderer("subagent", subAgentMessageRenderer);

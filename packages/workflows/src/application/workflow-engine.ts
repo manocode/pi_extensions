@@ -69,7 +69,7 @@ export class WorkflowEngine {
     const prompt = this.resolveTemplate(step.prompt, context);
     const service = subagents.createSubAgentService(this.ctx);
     
-    const result = await service.callSubAgent(step.agent, prompt, onUpdate);
+    const result = await service.callSubAgent(step.agent, prompt, (event) => onUpdate?.(event.message));
     context.outputs[step.id] = result;
   }
 
@@ -85,8 +85,8 @@ export class WorkflowEngine {
 
         const prompt = this.resolveTemplate(subStep.prompt, context);
         const service = subagents.createSubAgentService(this.ctx);
-        const result = await service.callSubAgent(subStep.agent, prompt, (msg) => {
-          onUpdate?.(`[${subStep.id}] ${msg}`);
+        const result = await service.callSubAgent(subStep.agent, prompt, (event) => {
+          onUpdate?.(`[${subStep.id}] ${event.message}`);
         });
         return { id: subStep.id, output: result };
       })

@@ -21,9 +21,9 @@ export class PiSubAgentSession extends SubAgentSession {
           const msg = event.assistantMessageEvent;
           if (msg.type === "text_delta") {
             this.emit(SubAgentEventType.TEXT_DELTA, msg.delta);
-          } else if (msg.type === "tool_call") {
-            this.emit(SubAgentEventType.TOOL_CALL, msg.toolName, msg.arguments);
-          } else if (msg.type === "reasoning_delta") {
+          } else if (msg.type === "toolcall_start") {
+            this.emit(SubAgentEventType.TOOL_CALL, (msg.partial as any).toolName, (msg.partial as any).arguments);
+          } else if (msg.type === "thinking_delta") {
             this.emit(SubAgentEventType.REASONING, msg.delta);
           }
         }
