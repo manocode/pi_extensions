@@ -14,7 +14,7 @@
   ],
   "scripts": {
     "build": "tsc",
-    "test": "echo \"No tests yet\""
+    "test": "vitest run tests"
   },
   "dependencies": {
     "js-yaml": "^4.1.0",

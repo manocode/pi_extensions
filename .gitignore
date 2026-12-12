@@ -52,6 +52,9 @@ Thumbs.db
 
 # Testing
 .jest/
+**/tests/*.js
+**/tests/*.d.ts
+**/tests/*.js.map
 # If using playwright or cypress
 test-results/
 playwright-report/
