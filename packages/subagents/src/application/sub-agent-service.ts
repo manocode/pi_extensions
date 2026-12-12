@@ -5,6 +5,7 @@ import { SubAgentSession, SubAgentEventType } from "../domain/sub-agent-session.
 import { SessionManager } from "./session-manager.js";
 import { SubAgentServiceConfig, DEFAULT_SUB_AGENT_CONFIG } from "../domain/config.js";
 import { SubAgentNotFoundException, SubAgentSessionNotFoundException, SubAgentQuotaError } from "../domain/errors.js";
+import { TelemetryClient } from "@pi-extensions/observability";
 
 /**
  * Coordinates the discovery, retrieval, and execution of specialized sub-agents.
@@ -16,6 +17,7 @@ export class SubAgentService {
   constructor(
     private readonly repo: ISubAgentRepository,
     private readonly executor: ISubAgentExecutor,
+    private readonly telemetry: TelemetryClient,
     config: SubAgentServiceConfig = DEFAULT_SUB_AGENT_CONFIG
   ) {
     this.sessionManager = new SessionManager(config);
@@ -24,10 +26,15 @@ export class SubAgentService {
 
   // Executes a task using a sub-agent and cleans up the session immediately.
   async callSubAgent(type: string, task: string, onUpdate?: (event: { type: SubAgentEventType, message: string }) => void): Promise<string> {
-    const { sessionId, session } = await this.startSubAgent(type, task, onUpdate);
-    const result = session.getLastResponse() ?? "";
-    await this.sessionManager.delete(sessionId);
-    return result;
+    const span = this.telemetry.startSpan(`callSubAgent:${type}`, { attributes: { task } });
+    try {
+      const { sessionId, session } = await this.startSubAgent(type, task, onUpdate);
+      const result = session.getLastResponse() ?? "";
+      await this.sessionManager.delete(sessionId);
+      return result;
+    } finally {
+      this.telemetry.endSpan(span);
+    }
   }
 
   // Initiates a sub-agent session for a given task.
