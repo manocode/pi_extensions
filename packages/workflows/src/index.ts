@@ -3,6 +3,7 @@ import { Type } from "typebox";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { WorkflowEngine, type WorkflowProgress } from "./application/workflow-engine.js";
+import { ConsoleTelemetryClient } from "@pi-extensions/observability";
 
 function renderProgressBar(progress: WorkflowProgress): string[] {
   const barWidth = 20;
@@ -41,7 +42,7 @@ export default async function (pi: ExtensionAPI) {
           return;
         }
         
-        const engine = new WorkflowEngine(ctx);
+        const engine = new WorkflowEngine(ctx, new ConsoleTelemetryClient());
         try {
           const result = await engine.execute(name, args, (msg) => {
             ctx.ui.notify(msg, "info");
@@ -75,7 +76,7 @@ export default async function (pi: ExtensionAPI) {
       input: Type.String({ description: "The input parameters for the workflow" }),
     }),
     async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
-      const engine = new WorkflowEngine(ctx);
+      const engine = new WorkflowEngine(ctx, new ConsoleTelemetryClient());
       try {
         const result = await engine.execute(params.workflowName, params.input, (msg) => {
           _onUpdate?.({ content: [{ type: "text", text: msg }], details: undefined });
