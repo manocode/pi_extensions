@@ -1,56 +1,95 @@
 import type { MessageRenderer } from "@earendil-works/pi-coding-agent";
 import { Box, Text, VStack, Component, TuiMouseEvent } from "@earendil-works/pi-tui";
+import { TUIStateStore } from "./tui-state-store.js";
+import { type EnhancedSubAgentMessage } from "../domain/sub-agent-session.js";
 
 /**
- * A component that manages its own expanded/collapsed state via mouse clicks.
+ * A component that manages its own expanded/collapsed state via TUIStateStore.
  */
 class CollapsibleSubAgentBox extends Box {
-    private _expanded = false;
+    private _sessionId: string;
     private _subAgentType: string;
     private _content: string | any[];
     private _theme: any;
+    private _message: EnhancedSubAgentMessage;
 
-    constructor(subAgentType: string, content: string | any[], theme: any) {
-        super(1, 1, (text) => theme.bg("customMessageBg", text));
-        this._subAgentType = subAgentType;
-        this._content = content;
+    constructor(message: EnhancedSubAgentMessage, theme: any) {
+        // Cycle background colors based on depth (simplified)
+        const depthColors = ["customMessageBg", "customMessageBgAlt1", "customMessageBgAlt2"];
+        let bgColor = depthColors[message.context.depth % depthColors.length];
+        
+        if (message.status === 'Error') {
+          bgColor = "customErrorBg"; // Assume this exists in theme or use a red color
+        }
+        
+        super(1, 1, (text) => theme.bg(bgColor, text));
+        this._message = message;
+        this._sessionId = message.sessionId;
+        this._subAgentType = message.context.breadcrumbs[message.context.breadcrumbs.length - 1];
+        this._content = message.content;
         this._theme = theme;
-        this.setPaddingX(0);
+        
+        // Indentation based on depth
+        this.setPaddingX(message.context.depth * 2);
         this.build();
     }
 
     private build() {
         this.clear();
-        const toggleIcon = this._expanded ? "▼" : "▶";
-        const header = new Text(this._theme.style(`${toggleIcon} [Sub-Agent: ${this._subAgentType}]`, {
-            fg: "accent",
-            bold: true,
-        }),0,0);
+        const state = TUIStateStore.instance.getState(this._sessionId);
+        const toggleIcon = state.isExpanded ? "▼" : "▶";
+        const pinIcon = state.isPinned ? "📌" : "📍";
+        
+        // Header: [Pin] [Toggle] [Breadcrumbs] [Agent Name]
+        const breadcrumbs = this._message.context.breadcrumbs.join(" > ");
+        const headerText = `${pinIcon} ${toggleIcon} ${this._theme.style(breadcrumbs, { fg: "dim" })} > ${this._theme.style(this._subAgentType, { bold: true, fg: "accent" })}`;
+        
+        const header = new Text(this._theme.style(headerText, {}), 0, 0);
         
         const children = [header];
-        if (!this._expanded) {
-            children.push(new Text(this._theme.fg("dim", " (collapsed)"),0,0));
-        } else if (typeof this._content === 'string') {
-            children.push(new Text(this._content,0,0));
+        
+        if (state.isExpanded) {
+            // Error Message
+            if (this._message.status === 'Error') {
+                children.push(new Text(this._theme.style(`❌ ERROR: ${this._message.content}`, { fg: "red", bold: true }), 0, 0));
+            } else {
+                // Metrics Badge
+                if (this._message.metrics) {
+                    const duration = (this._message.metrics.durationMs / 1000).toFixed(2);
+                    const tokens = this._message.metrics.tokensUsed ?? 0;
+                    const metricsText = this._theme.fg("dim", `  ⏱ ${duration}s  🪙 ${tokens} tokens`);
+                    children.push(new Text(metricsText, 0, 0));
+                }
+
+                if (typeof this._content === 'string') {
+                    children.push(new Text(this._content, 0, 0));
+                } else {
+                    const bodyChildren = (this._content as any[]).map(item => {
+                        if (typeof item === 'string') return new Text(item, 0, 0);
+                        if (item.type === 'text') return new Text(item.text, 0, 0);
+                        if (item.type === 'image') return new Text(this._theme.fg("dim", `[Image: ${item.url}]`));
+                        return new Text(JSON.stringify(item), 0, 0);
+                    });
+                    children.push(...bodyChildren);
+                }
+            }
         } else {
-            const bodyChildren = (this._content as any[]).map(item => {
-                if (typeof item === 'string') return new Text(item,0,0);
-                if (item.type === 'text') return new Text(item.text,0,0);
-                if (item.type === 'image') return new Text(this._theme.fg("dim", `[Image: ${item.url}]`));
-                return new Text(JSON.stringify(item),0,0);
-            });
-            children.push(...bodyChildren);
+            children.push(new Text(this._theme.fg("dim", " (collapsed)"), 0, 0));
         }
         
         this.addChild(new VStack(children, { gap: 0 }));
     }
 
     override handleMouse(event: TuiMouseEvent): any {
-        // Toggle expansion on click
-        if (event.type !== 'click') {
-            return { handled: false };
+        if (event.type !== 'click') return { handled: false };
+        
+        // Simple logic to distinguish between pin and toggle clicks based on X coordinate
+        if (event.x < 2) {
+            TUIStateStore.instance.togglePin(this._sessionId);
+        } else {
+            TUIStateStore.instance.toggleExpansion(this._sessionId);
         }
-        this._expanded = !this._expanded;
+        
         this.build();
         return { handled: true };
     }
@@ -58,6 +97,16 @@ class CollapsibleSubAgentBox extends Box {
 
 // Renders sub-agent responses with a distinct visual style and internal collapsible state.
 export const subAgentMessageRenderer: MessageRenderer = (message, _options, theme) => {
-    const subAgentType = (message.details as any)?.subAgentType ?? "sub-agent";
-    return new CollapsibleSubAgentBox(subAgentType, message.content, theme);
+    const details = (message.details as any);
+    
+    // Construct EnhancedSubAgentMessage from details
+    const enhancedMessage: EnhancedSubAgentMessage = {
+      sessionId: details.sessionId ?? `session-${Math.random().toString(36).substr(2, 9)}`,
+      content: message.content,
+      context: details.context ?? { depth: 0, breadcrumbs: [details.subAgentType ?? "sub-agent"] },
+      metrics: details.metrics,
+      status: details.status ?? 'Completed'
+    };
+
+    return new CollapsibleSubAgentBox(enhancedMessage, theme);
 };

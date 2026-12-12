@@ -1,7 +1,8 @@
 import type { ISubAgentRepository } from "../domain/sub-agent-repo.js";
 import type { SubAgent } from "../domain/sub-agent.js";
 import type { ISubAgentExecutor } from "../domain/sub-agent-executor.js";
-import { SubAgentSession, SubAgentEventType } from "../domain/sub-agent-session.js";
+import { SubAgentSession, SubAgentEventType, type AgentCallContext } from "../domain/sub-agent-session.js";
+import { PiSubAgentSession } from "../infrastructure/pi-sub-agent-session.js";
 import { SessionManager } from "./session-manager.js";
 import { SubAgentServiceConfig, DEFAULT_SUB_AGENT_CONFIG } from "../domain/config.js";
 import { SubAgentNotFoundException, SubAgentSessionNotFoundException, SubAgentQuotaError } from "../domain/errors.js";
@@ -25,11 +26,31 @@ export class SubAgentService {
   }
 
   // Executes a task using a sub-agent and cleans up the session immediately.
-  async callSubAgent(type: string, task: string, onUpdate?: (event: { type: SubAgentEventType, message: string }) => void, identityId?: string): Promise<string> {
+  async callSubAgent(type: string, task: string, onUpdate?: (event: { type: SubAgentEventType, message: string }) => void, identityId?: string, parentContext?: AgentCallContext): Promise<string> {
+    const startTime = new Date();
     const span = this.telemetry.startSpan(`callSubAgent:${type}`, { attributes: { task } });
     try {
-      const { sessionId, session } = await this.startSubAgent(type, task, onUpdate, identityId);
+      const currentContext: AgentCallContext = {
+        agentId: type,
+        depth: (parentContext?.depth ?? 0) + 1,
+        parentAgentId: parentContext?.breadcrumbs[parentContext?.breadcrumbs.length - 1],
+        breadcrumbs: [...(parentContext?.breadcrumbs ?? []), type],
+      };
+
+      const { sessionId, session } = await this.startSubAgent(type, task, onUpdate, identityId, currentContext);
       const result = session.getLastResponse() ?? "";
+      
+      const endTime = new Date();
+      const durationMs = endTime.getTime() - startTime.getTime();
+      
+      if (session instanceof PiSubAgentSession) {
+        session.metrics = {
+          durationMs,
+          startTime,
+          endTime,
+        };
+      }
+
       await this.sessionManager.delete(sessionId);
       return result;
     } finally {
@@ -38,7 +59,7 @@ export class SubAgentService {
   }
 
   // Initiates a sub-agent session for a given task.
-  async startSubAgent(type: string, task: string, onUpdate?: (event: { type: SubAgentEventType, message: string }) => void, identityId?: string): Promise<{ sessionId: string, session: SubAgentSession }> {
+  async startSubAgent(type: string, task: string, onUpdate?: (event: { type: SubAgentEventType, message: string }) => void, identityId?: string, context?: AgentCallContext): Promise<{ sessionId: string, session: SubAgentSession }> {
     const agent = await this.repo.findById(type);
     if (!agent) {
       throw new SubAgentNotFoundException(type);
@@ -48,7 +69,7 @@ export class SubAgentService {
       throw new SubAgentQuotaError(this.maxSessions);
     }
 
-    const session = await this.executor.createSession(agent, task, { onUpdate, identityId });
+    const session = await this.executor.createSession(agent, task, { onUpdate, identityId, context });
     const sessionId = `${type}-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
     this.sessionManager.set(sessionId, session);
     
