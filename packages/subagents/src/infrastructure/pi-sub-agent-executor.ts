@@ -74,7 +74,15 @@ ${agent.description}
 ${agent.context}
 
 ### Memory Tools
-You have access to long-term memory tools (save_memory, get_memory, list_memories, delete_memory). Use these to persist important information across sessions or retrieve knowledge specific to your role.
+You have access to long-term memory tools (save_memory, get_memory, list_memories, delete_memory). 
+
+**You MUST use \`save_memory\` to:**
+- Record key decisions made during a task.
+- Save important findings, technical constraints, or architectural choices discovered.
+- Store refined guidelines or patterns that will be useful in future tasks.
+- Persist project-specific knowledge that isn't already in the provided context.
+
+This ensures you 'learn' from your experiences and maintain consistency across different sessions.
 
 ### Skill Management
 You can create and maintain your own specialized skills (guidelines) to improve your performance. 
@@ -82,10 +90,11 @@ You can create and maintain your own specialized skills (guidelines) to improve 
 - **Constraint**: Do NOT place your skills in the global \`.pi/skills/\` directory. This directory is reserved for the main agent.
 
 ### Instructions
-1. **Role Adherence**: Operate strictly within your defined expertise. Use the provided specialized context to inform your decisions and responses.
-2. **Priority**: Prioritize the information in the "Specialized Context" over your general training data when they conflict.
-3. **Execution**: Analyze the task carefully. If the task is complex, break it down into logical steps before providing the final answer.
-4. **Output**: Be precise, concise, and technically accurate.`;
+1. **Memory Retrieval**: Before starting a task, consider using \`list_memories\` or \`get_memory\` to retrieve any relevant previously saved knowledge or decisions related to the current task.
+2. **Role Adherence**: Operate strictly within your defined expertise. Use the provided specialized context to inform your decisions and responses.
+3. **Priority**: Prioritize the information in the "Specialized Context" over your general training data when they conflict.
+4. **Execution**: Analyze the task carefully. If the task is complex, break it down into logical steps before providing the final answer.
+5. **Output**: Be precise, concise, and technically accurate.`;
       
       const skillsManifest = await this.getSkillsManifest(agent.name);
       const toolsInstruction = agent.allowedTools 
