@@ -2,6 +2,15 @@ import { ISubAgentRepository, SubAgent } from "../../src/domain/sub-agent-repo";
 import { ISubAgentExecutor } from "../../src/domain/sub-agent-executor";
 import { SubAgentSession, SubAgentEventType } from "../../src/domain/sub-agent-session";
 import { EventStream } from "../../src/domain/event-stream";
+import { TelemetryClient, Span } from "@pi-extensions/observability";
+
+export class MockTelemetryClient implements TelemetryClient {
+  startSpan(name: string, options?: any): Span {
+    return { id: 'mock-id', name, startTime: Date.now(), attributes: {}, parentSpanId: undefined };
+  }
+  endSpan(span: Span): void {}
+  log(message: string, attributes?: any): void {}
+}
 
 export class MockSubAgentRepo implements ISubAgentRepository {
   private agents = new Map<string, SubAgent>();

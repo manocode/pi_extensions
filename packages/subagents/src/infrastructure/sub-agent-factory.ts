@@ -1,9 +1,9 @@
-import { FileSubAgentRepository } from "./infrastructure/file-sub-agent-repo.js";
-import { PiSubAgentExecutor } from "./infrastructure/pi-sub-agent-executor.js";
-import { SubAgentService } from "./application/sub-agent-service.js";
-import { findProjectRoot } from "./utils.js";
+import { FileSubAgentRepository } from "./file-sub-agent-repo.js";
+import { PiSubAgentExecutor } from "./pi-sub-agent-executor.js";
+import { SubAgentService } from "../application/sub-agent-service.js";
+import { findProjectRoot } from "../utils.js";
 import { join } from "node:path";
-import { SubAgentServiceConfig, SubAgentServiceContext, DEFAULT_SUB_AGENT_CONFIG } from "./domain/config.js";
+import { SubAgentServiceConfig, SubAgentServiceContext, DEFAULT_SUB_AGENT_CONFIG } from "../domain/config.js";
 import { ConsoleTelemetryClient } from "@pi-extensions/observability";
 
 const serviceCache = new WeakMap<SubAgentServiceContext, SubAgentService>();

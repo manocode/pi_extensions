@@ -1,9 +1,9 @@
 import { type ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { subAgentMessageRenderer } from "./message-renderer.js";
-import { listSubAgentsTool, subagentTool } from "./tools.js";
-import { createSubAgentService } from "./subagent.js";
-import { SubAgentCommand } from "./commands.js";
-import { InputHandler} from "./handlers.js";
+import { subAgentMessageRenderer } from "./infrastructure/sub-agent-message-renderer.js";
+import { listSubAgentsTool, subagentTool } from "./application/sub-agent-tools.js";
+import { createSubAgentService } from "./infrastructure/sub-agent-factory.js";
+import { SubAgentCommand } from "./application/sub-agent-commands.js";
+import { InputHandler} from "./application/sub-agent-handlers.js";
 
 export { createSubAgentService };
 
