@@ -4,6 +4,8 @@ import { listSubAgentsTool, subagentTool } from "./application/sub-agent-tools.j
 import { createSubAgentService } from "./infrastructure/sub-agent-factory.js";
 import { SubAgentCommand } from "./application/sub-agent-commands.js";
 import { InputHandler} from "./application/sub-agent-handlers.js";
+import { findProjectRoot } from "./utils.js";
+export { findProjectRoot };
 export * from "./application/planning-sub-agent.js";
 
 export { createSubAgentService };
@@ -16,10 +18,35 @@ export default async function (pi: ExtensionAPI) {
   try {
     const service = createSubAgentService({});
     const agents = await service.listSubAgents();
+    const registeredHandles = new Set<string>();
+
     for (const agent of agents) {
       const handle = agent.name.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "");
+      if (!handle) {
+        console.warn(`[subagents] Skipping agent "${agent.name}" because it has an invalid handle.`);
+        continue;
+      }
+      if (registeredHandles.has(handle)) {
+        console.warn(`[subagents] Skipping agent "${agent.name}" because handle "${handle}" is already registered.`);
+        continue;
+      }
+      
       pi.registerCommand(`subagent:${handle}`, SubAgentCommand(pi, agent, handle));
+      registeredHandles.add(handle);
     }
+
+    // Register a general command to list all available sub-agents.
+    pi.registerCommand("subagents", {
+      description: "List all available sub-agents",
+      handler: async (_args, ctx) => {
+        const list = agents.map(a => `- \`${a.name}\`: ${a.description}`).join("\n");
+        await pi.sendMessage({
+          content: `Available sub-agents:\n\n${list}`,
+          display: true,
+          details: {},
+        });
+      },
+    });
   } catch (e) {
     console.error(`[subagents] Failed to register dynamic commands: ${e}`);
   }

@@ -5,6 +5,7 @@ import path from "node:path";
 import { WorkflowEngine, type WorkflowProgress } from "./application/workflow-engine.js";
 import { WorkflowTester } from "./application/workflow-tester.js";
 import { DefaultTelemetryClient } from "@pi-extensions/observability";
+import { findProjectRoot } from "../../subagents/src/index.js";
 
 export { WorkflowEngine, WorkflowTester };
 
@@ -20,10 +21,9 @@ function renderProgressBar(progress: WorkflowProgress): string[] {
 }
 
 export default async function (pi: ExtensionAPI) {
-  // We use process.cwd() for initial command discovery.
-  // Actual execution will use ctx.cwd for accuracy.
-  const initialCwd = process.cwd();
-  const workflowsDir = path.join(initialCwd, ".pi", "workflows");
+  // Resolve the project root to ensure commands are registered regardless of current working directory.
+  const root = findProjectRoot(process.cwd()) || process.cwd();
+  const workflowsDir = path.join(root, ".pi", "workflows");
   
   let initialWorkflows: string[] = [];
   try {
@@ -68,6 +68,19 @@ export default async function (pi: ExtensionAPI) {
       },
     });
   }
+
+  // Register a general command to list all available workflows.
+  pi.registerCommand("workflows", {
+    description: "List all available workflows",
+    handler: async (_args, ctx) => {
+      const list = initialWorkflows.map(name => `- \`${name}\``).join("\n");
+      await pi.sendMessage({
+        content: `Available workflows:\n\n${list}`,
+        display: true,
+        details: {},
+      });
+    },
+  });
 
   // 2. Register tool
   pi.registerTool({
