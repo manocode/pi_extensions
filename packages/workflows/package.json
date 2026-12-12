@@ -19,7 +19,9 @@
   "dependencies": {
     "js-yaml": "^4.1.0",
     "@pi-extensions/subagents": "*",
-    "@pi-extensions/observability": "*"
+    "@pi-extensions/observability": "*",
+    "@pi-extensions/planning": "*",
+    "@pi-extensions/evaluation": "*"
   },
   "devDependencies": {
     "@types/js-yaml": "^4.0.0",

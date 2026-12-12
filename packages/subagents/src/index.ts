@@ -4,6 +4,7 @@ import { listSubAgentsTool, subagentTool } from "./application/sub-agent-tools.j
 import { createSubAgentService } from "./infrastructure/sub-agent-factory.js";
 import { SubAgentCommand } from "./application/sub-agent-commands.js";
 import { InputHandler} from "./application/sub-agent-handlers.js";
+export * from "./application/planning-sub-agent.js";
 
 export { createSubAgentService };
 

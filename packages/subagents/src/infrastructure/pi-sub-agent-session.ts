@@ -1,9 +1,11 @@
 import { SubAgentSession, SubAgentEventType } from "../domain/sub-agent-session.js";
 import type { AgentSession } from "@earendil-works/pi-coding-agent";
 import { TransientExecutionError } from "../domain/errors.js";
+import { randomUUID } from "node:crypto";
 
 // Implementation of a sub-agent session using the Pi coding agent SDK.
 export class PiSubAgentSession extends SubAgentSession {
+  public readonly id = randomUUID();
   constructor(
     private readonly session: AgentSession,
     private readonly agentName: string

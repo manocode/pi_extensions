@@ -3,7 +3,10 @@ import { Type } from "typebox";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { WorkflowEngine, type WorkflowProgress } from "./application/workflow-engine.js";
+import { WorkflowTester } from "./application/workflow-tester.js";
 import { ConsoleTelemetryClient } from "@pi-extensions/observability";
+
+export { WorkflowEngine, WorkflowTester };
 
 function renderProgressBar(progress: WorkflowProgress): string[] {
   const barWidth = 20;

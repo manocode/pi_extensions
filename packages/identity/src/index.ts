@@ -1,2 +1,2 @@
-export * from './domain/types.js';
-export * from './infrastructure/SimpleIdentityManager.js';
+export * from './domain/identity.js';
+export * from './application/identity-manager.js';

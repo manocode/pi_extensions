@@ -24,6 +24,10 @@ export class ConsoleTelemetryClient implements TelemetryClient {
     console.log(`[Telemetry] END span ${span.id}: ${span.name} (duration: ${duration}ms)`);
   }
 
+  recordEvent(span: Span, eventName: string, attributes?: Record<string, any>): void {
+    console.log(`[Telemetry] EVENT span ${span.id}: ${eventName}`, attributes ? JSON.stringify(attributes) : '');
+  }
+
   log(message: string, attributes?: Record<string, any>): void {
     console.log(`[Telemetry] LOG: ${message}`, attributes ? JSON.stringify(attributes) : '');
   }

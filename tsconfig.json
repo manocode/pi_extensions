@@ -6,7 +6,7 @@
     "esModuleInterop": true,
     "experimentalDecorators": true,
     "forceConsistentCasingInFileNames": true,
-    "inlineSourceMap": true,
+    "inlineSourceMap": false,
     "isolatedModules": true,
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
@@ -16,6 +16,18 @@
     "skipLibCheck": true,
     "sourceMap": true,
     "strict": true,
-    "target": "ES2022"
-  }
+    "target": "ES2022",
+    "types": ["node"]
+  },
+  "references": [
+    { "path": "./packages/observability" },
+    { "path": "./packages/tools" },
+    { "path": "./packages/connectors" },
+    { "path": "./packages/identity" },
+    { "path": "./packages/planning" },
+    { "path": "./packages/evaluation" },
+    { "path": "./packages/memory" },
+    { "path": "./packages/subagents" },
+    { "path": "./packages/workflows" }
+  ]
 }

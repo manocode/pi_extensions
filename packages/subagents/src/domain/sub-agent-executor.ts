@@ -5,5 +5,5 @@ import { SubAgentEventType } from "./sub-agent-session.js";
 
 // Defines the mechanism for creating and managing a task using a specific sub-agent's configuration.
 export interface ISubAgentExecutor {
-  createSession(agent: SubAgent, task: string, onUpdate?: (event: { type: SubAgentEventType, message: string }) => void): Promise<SubAgentSession>;
+  createSession(agent: SubAgent, task: string, options?: { onUpdate?: (event: { type: SubAgentEventType, message: string }) => void, identityId?: string }): Promise<SubAgentSession>;
 }
