@@ -38,6 +38,7 @@ This file provides project-specific context and instructions for AI coding agent
 - Do not modify `package-lock.json` manually.
 - Ensure new packages are added to the `workspaces` array in the root `package.json` if necessary (though `packages/*` already covers most cases).
 - Maintain consistency with existing extension patterns found in the `packages/` directory.
+- Do not implement code changes when the user is simply asking a question.
 
 ## Project Knowledge & Skills
 This repository uses a skills-based architecture to provide specialized instructions to agents.
