@@ -1,5 +1,8 @@
 import { createAgentSession } from "@earendil-works/pi-coding-agent";
 import { createMemoryTools } from "@pi-extensions/memory";
+import { TelemetryClient } from "@pi-extensions/observability";
+import { ToolRegistry } from "@pi-extensions/tools";
+import { IdentityManager } from "@pi-extensions/identity";
 import { readdir, readFile } from "node:fs/promises";
 import type { ISubAgentExecutor } from "../domain/sub-agent-executor.js";
 import type { SubAgent } from "../domain/sub-agent.js";
@@ -12,39 +15,54 @@ import { join } from "node:path";
 export class PiSubAgentExecutor implements ISubAgentExecutor {
   constructor(
     private readonly cwd: string,
+    private readonly telemetry: TelemetryClient,
+    private readonly tools: ToolRegistry,
+    private readonly identity: IdentityManager,
     private readonly model?: string | { id: string },
     private readonly provider?: string
   ) {}
 
   // Spawns a Pi agent session with sub-agent context and starts the task.
-  async createSession(agent: SubAgent, task: string, onUpdate?: (event: { type: SubAgentEventType, message: string }) => void) {
+  async createSession(agent: SubAgent, task: string, options?: { onUpdate?: (event: { type: SubAgentEventType, message: string }) => void, identityId?: string }) {
+    const span = this.telemetry.startSpan(`createSession:${agent.name}`, { attributes: { task } });
     try {
-      const options: any = { cwd: this.cwd };
+      const sessionOptions: any = { cwd: this.cwd };
       
-      // Prioritize the model defined in the sub-agent's YAML header, 
-      // then fall back to the model provided by the calling agent.
       const modelValue = agent.model || this.model;
       if (modelValue) {
-        options.model = modelValue;
+        sessionOptions.model = modelValue;
       }
       if (this.provider) {
-        options.provider = this.provider;
+        sessionOptions.provider = this.provider;
       }
 
-      // Give the sub-agent its own isolated memory storage in .pi/subagents/{agent-name}
-      // The memory repository will automatically append '/memory' to this path.
       const memoryRootDir = join(this.cwd, ".pi", "subagents", agent.name);
-      options.customTools = createMemoryTools(memoryRootDir);
+      const memoryTools = createMemoryTools(memoryRootDir);
+      
+      const customTools: any[] = [...memoryTools];
+      if (agent.allowedTools) {
+        for (const toolName of agent.allowedTools) {
+          if (options?.identityId && !this.identity.authorize(options.identityId, `tool:${toolName}`)) {
+            this.telemetry.recordEvent(span, "tool_denied", { toolName, identityId: options.identityId });
+            continue;
+          }
+          const tool = this.tools.getTool(toolName);
+          if (tool) {
+            customTools.push(tool);
+          }
+        }
+      }
+      sessionOptions.customTools = customTools;
 
-      const { session } = await createAgentSession(options);
+      const { session } = await createAgentSession(sessionOptions);
       
       const piSession = new PiSubAgentSession(session, agent.name);
       
-      if (onUpdate) {
-        piSession.on(SubAgentEventType.UPDATE, (msg) => onUpdate({ type: SubAgentEventType.UPDATE, message: msg }));
-        piSession.on(SubAgentEventType.TEXT_DELTA, (delta) => onUpdate({ type: SubAgentEventType.TEXT_DELTA, message: delta }));
-        piSession.on(SubAgentEventType.REASONING, (thought) => onUpdate({ type: SubAgentEventType.REASONING, message: thought }));
-        piSession.on(SubAgentEventType.TOOL_CALL, (tool) => onUpdate({ type: SubAgentEventType.TOOL_CALL, message: `Calling tool ${tool}...` }));
+      if (options?.onUpdate) {
+        piSession.on(SubAgentEventType.UPDATE, (msg) => options.onUpdate!({ type: SubAgentEventType.UPDATE, message: msg }));
+        piSession.on(SubAgentEventType.TEXT_DELTA, (delta) => options.onUpdate!({ type: SubAgentEventType.TEXT_DELTA, message: delta }));
+        piSession.on(SubAgentEventType.REASONING, (thought) => options.onUpdate!({ type: SubAgentEventType.REASONING, message: thought }));
+        piSession.on(SubAgentEventType.TOOL_CALL, (tool) => options.onUpdate!({ type: SubAgentEventType.TOOL_CALL, message: `Calling tool ${tool}...` }));
       }
 
       const baseSystemPrompt = agent.systemPrompt ?? `You are the ${agent.name} sub-agent, a specialized AI expert.
@@ -76,15 +94,20 @@ You can create and maintain your own specialized skills (guidelines) to improve 
 
       const systemPrompt = `${baseSystemPrompt}${skillsManifest}${toolsInstruction}\n\nSolve the following task carefully.`;
       
-      // Start the initial task
       await piSession.sendPrompt(`${systemPrompt}\n\nTask: ${task}`);
+      
+      this.telemetry.recordEvent(span, "session_created", { sessionId: piSession.id });
+      this.telemetry.endSpan(span);
       
       return piSession;
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);
+      this.telemetry.recordEvent(span, "error", { message });
+      this.telemetry.endSpan(span);
       throw new TransientExecutionError(`Failed to create session for sub-agent ${agent.name}: ${message}`, error as Error);
     }
   }
+
 
   private async getSkillsManifest(agentName: string): Promise<string> {
     const skillsDir = join(this.cwd, ".pi", "subagents", agentName, "skills");

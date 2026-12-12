@@ -1,74 +1,68 @@
 # Implementation Plan: pi-extensions Expansion
 
-This document translates the `DESIGN.md` into a sequenced, atomic implementation roadmap to transform `pi-extensions` into a comprehensive agentic framework.
+This plan translates the technical design for the agentic framework expansion into actionable steps. The implementation is phased to ensure stability, starting with the foundation (Observability & Tools) and ending with advanced reasoning and quality assurance.
 
-## Phase 1: Foundation (Tools & Observability)
-**Goal**: Establish the capability and insights layers to allow tools to be managed and agentic loops to be traced.
+## Phase 1: Core Infrastructure & Observability
+*Goal: Establish the foundation for tracking and capability management.*
 
-| Task | Description | Expected Outcome | Mapping |
-| :--- | :--- | :--- | :--- |
-| **1.1** | **Setup `packages/tools`** | A functional tool registry where tools can be registered, listed, and executed. | `packages/tools` |
-| | - Initialize package structure (`package.json`, `tsconfig.json`). | Package ready for development. | |
-| | - Define `Tool` and `ToolRegistry` interfaces in `src/domain/types.ts`. | Strong typing for tool contracts. | |
-| | - Implement `DefaultToolRegistry` in `src/infrastructure/DefaultToolRegistry.ts`. | Concrete implementation of the registry. | |
-| | - Add unit tests in `test/tool-registry.test.ts`. | Verified registry functionality. | |
-| **1.2** | **Setup `packages/observability`** | A telemetry system capable of logging and tracing execution spans. | `packages/observability` |
-| | - Initialize package structure (`package.json`, `tsconfig.json`). | Package ready for development. | |
-| | - Define `TelemetryClient` and `Span` interfaces in `src/domain/types.ts`. | Strong typing for telemetry contracts. | |
-| | - Implement `ConsoleTelemetryClient` in `src/infrastructure/ConsoleTelemetryClient.ts`. | Basic console-based tracing implementation. | |
-| | - Add unit tests in `test/telemetry.test.ts`. | Verified telemetry functionality. | |
-| **1.3** | **Basic Observability Integration** | Sub-agents and workflows emitting telemetry spans for visibility. | `packages/subagents`, `packages/workflows` |
-| | - Add `packages/observability` as dependency to existing packages. | Dependency graph updated. | |
-| | - Wrap `SubAgentExecutor.execute` in a `Span`. | Traced agentic loops. | |
-| | - Wrap workflow step execution in `packages/workflows` in a `Span`. | Traced workflow execution. | |
+- [ ] **Create `packages/observability`**
+    - [ ] Define `TelemetryClient` and `Span` interfaces in `src/domain/telemetry.ts`.
+    - [ ] Implement a basic `ConsoleTelemetryClient` in `src/infrastructure/console-telemetry.ts`.
+    - [ ] Setup `package.json` and `tsconfig.json` (NodeNext, composite: true).
+    - **Outcome**: Ability to trace agent operations via console logs.
+- [ ] **Create `packages/tools`**
+    - [ ] Define `Tool` and `ToolRegistry` interfaces in `src/domain/tool.ts`.
+    - [ ] Implement `ToolRegistry` in `src/application/tool-registry.ts`.
+    - [ ] Setup `package.json` and `tsconfig.json`.
+    - **Outcome**: A centralized system to register and execute tools.
 
-## Phase 2: Integration & Governance (Connectors & Identity)
-**Goal**: Decouple tools from external APIs and implement secure access control.
+## Phase 2: Integration & Governance
+*Goal: Decouple external systems and implement secure access control.*
 
-| Task | Description | Expected Outcome | Mapping |
-| :--- | :--- | :--- | :--- |
-| **2.1** | **Setup `packages/connectors`** | A standardized way to manage external service adapters. | `packages/connectors` |
-| | - Initialize package structure. | Package ready for development. | |
-| | - Define `BaseConnector` and `ConnectorRegistry` in `src/domain/types.ts`. | Standardized connector contracts. | |
-| | - Implement `DefaultConnectorRegistry` and a sample `HttpConnector`. | Working connector registry and HTTP adapter. | |
-| | - Add unit tests. | Verified connector functionality. | |
-| **2.2** | **Setup `packages/identity`** | A governance layer for agent identity and RBAC. | `packages/identity` |
-| | - Initialize package structure. | Package ready for development. | |
-| | - Define `Identity` and `IdentityManager` in `src/domain/types.ts`. | Standardized identity contracts. | |
-| | - Implement `SimpleIdentityManager` (RBAC) in `src/infrastructure/SimpleIdentityManager.ts`. | Working permission checking system. | |
-| | - Add unit tests. | Verified authorization functionality. | |
-| **2.3** | **Governance & Connector Integration** | Tools utilizing connectors and sub-agents respecting identity permissions. | `packages/subagents`, `packages/tools` |
-| | - Integrate `IdentityManager` into `SubAgentService` to authorize tool calls. | Secure tool execution. | |
-| | - Allow `Tool` implementations to utilize `Connector` instances from the registry. | Decoupled tool logic from API details. | |
+- [ ] **Create `packages/connectors`**
+    - [ ] Define `BaseConnector` and `ConnectorRegistry` in `src/domain/connector.ts`.
+    - [ ] Implement `ConnectorRegistry` in `src/application/connector-registry.ts`.
+    - [ ] Setup `package.json` and `tsconfig.json`.
+    - **Outcome**: Standardized way to manage external service connections.
+- [ ] **Create `packages/identity`**
+    - [ ] Define `Identity` and `IdentityManager` in `src/domain/identity.ts`.
+    - [ ] Implement `IdentityManager` in `src/application/identity-manager.ts`.
+    - [ ] Setup `package.json` and `tsconfig.json`.
+    - **Outcome**: Role-based access control for agents and tools.
 
-## Phase 3: Reasoning & Quality (Planning & Evaluation)
-**Goal**: Implement advanced cognitive strategies and a validation framework for agent performance.
+## Phase 3: Reasoning & Quality
+*Goal: Introduce cognitive strategies and performance measurement.*
 
-| Task | Description | Expected Outcome | Mapping |
-| :--- | :--- | :--- | :--- |
-| **3.1** | **Setup `packages/planning`** | A reasoning layer for task decomposition. | `packages/planning` |
-| | - Initialize package structure. | Package ready for development. | |
-| | - Define `PlanStep`, `Plan`, and `Planner` in `src/domain/types.ts`. | Standardized planning contracts. | |
-| | - Implement a basic `ReActPlanner` in `src/infrastructure/ReActPlanner.ts`. | Working cognitive strategy implementation. | |
-| | - Add unit tests. | Verified planning functionality. | |
-| **3.2** | **Setup `packages/evaluation`** | A quality layer for benchmarking agent results. | `packages/evaluation` |
-| | - Initialize package structure. | Package ready for development. | |
-| | - Define `EvaluationResult` and `Evaluator` in `src/domain/types.ts`. | Standardized evaluation contracts. | |
-| | - Implement `LLMEvaluator` (mock/basic) in `src/infrastructure/LLMEvaluator.ts`. | Working LLM-as-a-judge evaluator. | |
-| | - Add unit tests. | Verified evaluation functionality. | |
-| **3.3** | **Reasoning & Quality Integration** | Agentic flows using planning and verified by evaluators. | `packages/subagents`, `packages/workflows` |
-| | - Implement `PlanningSubAgent` in `packages/subagents` using `Planner`. | Agents capable of complex task decomposition. | |
-| | - Enable dynamic workflow generation in `packages/workflows` using `Planner`. | Flexible, goal-oriented workflows. | |
-| | - Create an evaluation runner that tests workflows against golden datasets. | Quantifiable quality metrics for workflows. | |
+- [ ] **Create `packages/planning`**
+    - [ ] Define `PlanStep`, `Plan`, and `Planner` in `src/domain/plan.ts`.
+    - [ ] Implement a base `Planner` implementation in `src/application/basic-planner.ts`.
+    - [ ] Setup `package.json` and `tsconfig.json`.
+    - **Outcome**: Capability to decompose goals into sequenced steps.
+- [ ] **Create `packages/evaluation`**
+    - [ ] Define `EvaluationResult` and `Evaluator` in `src/domain/evaluation.ts`.
+    - [ ] Implement a basic `Evaluator` in `src/application/llm-evaluator.ts`.
+    - [ ] Setup `package.json` and `tsconfig.json`.
+    - **Outcome**: Ability to benchmark agent outputs against golden datasets.
 
-## Phase 4: Refinement & Optimization
-**Goal**: Polish the system, optimize performance, and finalize documentation.
+## Phase 4: System-wide Integration
+*Goal: Wire new layers into existing `pi-extensions` packages.*
 
-| Task | Description | Expected Outcome | Mapping |
-| :--- | :--- | :--- | :--- |
-| **4.1** | **Observability Enhancement** | Deep visibility into memory and non-blocking telemetry. | `packages/memory`, `packages/observability` |
-| | - Implement tracing for `packages/memory` (reads/writes). | Analysis of memory usage patterns. | |
-| | - Implement asynchronous, non-blocking `TelemetryClient`. | Zero-overhead telemetry in production. | |
-| **4.2** | **Documentation & Validation** | A complete, documented, and validated framework. | All packages |
-| | - Update overall project documentation and READMEs. | Clear onboarding and usage guides. | |
-| | - Perform comprehensive end-to-end validation of the agentic flow. | System stability and correctness verified. | |
+- [ ] **Update `packages/subagents`**
+    - [ ] Integrate `ToolRegistry` into `SubAgentExecutor` for tool discovery and invocation.
+    - [ ] Integrate `IdentityManager` into `SubAgentService` for tool authorization.
+    - [ ] Instrument `SubAgentExecutor.execute` with `packages/observability` spans.
+    - [ ] Implement `PlanningSubAgent` using the `Planner` from `packages/planning`.
+    - **Outcome**: Sub-agents become governed, observable, and capable of planning.
+- [ ] **Update `packages/workflows`**
+    - [ ] Instrument workflow steps with `packages/observability` spans.
+    - [ ] Implement dynamic workflow generation using `packages/planning`.
+    - [ ] Create a test runner that uses `packages/evaluation` to verify workflow results.
+    - **Outcome**: Workflows become observable and evaluatable.
+- [ ] **Update `packages/memory`**
+    - [ ] Instrument memory read/write operations with `packages/observability` spans.
+    - **Outcome**: Insights into memory usage and retrieval efficiency.
+
+## Final Verification
+- [ ] **Build All**: Execute `npm run build` to ensure no type errors across the monorepo.
+- [ ] **Integration Test**: Implement a test case where a `PlanningSubAgent` uses a `Tool` via a `Connector`, authorized by `IdentityManager`, and traced by `Observability`.
+- [ ] **Evaluation Run**: Run a sample workflow through the `Evaluator`.

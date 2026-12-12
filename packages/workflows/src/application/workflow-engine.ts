@@ -10,12 +10,17 @@ import {
 } from "../domain/types.js";
 import * as subagents from "@pi-extensions/subagents";
 import { TelemetryClient } from "@pi-extensions/observability";
+import { Planner, BasicPlanner } from "@pi-extensions/planning";
 
 export { type WorkflowProgress };
 
 // Orchestrates the execution of multi-step workflows defined in YAML, managing state and sub-agent delegation.
 export class WorkflowEngine {
-  constructor(private ctx: any, private readonly telemetry: TelemetryClient) {}
+  constructor(
+    private ctx: any, 
+    private readonly telemetry: TelemetryClient,
+    private readonly planner: Planner = new BasicPlanner()
+  ) {}
 
   async loadWorkflow(workflowName: string): Promise<WorkflowDefinition> {
     const cwd = this.ctx.cwd || process.cwd();
@@ -61,6 +66,43 @@ export class WorkflowEngine {
       // The final result is usually the output of the last step
       const lastStepId = definition.steps[definition.steps.length - 1].id;
       return context.outputs[lastStepId] || "Workflow completed with no output.";
+    } finally {
+      this.telemetry.endSpan(span);
+    }
+  }
+
+  async executeDynamic(
+    goal: string,
+    agentType: string,
+    onUpdate?: (message: string) => void
+  ): Promise<string> {
+    const span = this.telemetry.startSpan(`workflow:executeDynamic`, { attributes: { goal } });
+    try {
+      onUpdate?.(`Generating dynamic plan for: ${goal}...`);
+      const plan = await this.planner.createPlan(goal);
+      const context: WorkflowContext = {
+        input: goal,
+        outputs: {},
+      };
+
+      for (const step of plan.steps) {
+        onUpdate?.(`Dynamic step: ${step.description}`);
+        const result = await this.executeDynamicStep(step, agentType, context, onUpdate);
+        context.outputs[step.id] = result;
+      }
+
+      const lastStep = plan.steps[plan.steps.length - 1];
+      return context.outputs[lastStep.id] || "Dynamic workflow completed.";
+    } finally {
+      this.telemetry.endSpan(span);
+    }
+  }
+
+  private async executeDynamicStep(step: any, agentType: string, context: WorkflowContext, onUpdate?: (message: string) => void): Promise<string> {
+    const span = this.telemetry.startSpan(`workflow:dynamic-step:${step.id}`);
+    try {
+      const service = subagents.createSubAgentService(this.ctx);
+      return await service.callSubAgent(agentType, step.description, (event) => onUpdate?.(event.message));
     } finally {
       this.telemetry.endSpan(span);
     }

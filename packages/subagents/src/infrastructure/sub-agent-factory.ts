@@ -5,6 +5,8 @@ import { findProjectRoot } from "../utils.js";
 import { join } from "node:path";
 import { SubAgentServiceConfig, SubAgentServiceContext, DEFAULT_SUB_AGENT_CONFIG } from "../domain/config.js";
 import { ConsoleTelemetryClient } from "@pi-extensions/observability";
+import { DefaultToolRegistry } from "@pi-extensions/tools";
+import { DefaultIdentityManager } from "@pi-extensions/identity";
 
 const serviceCache = new WeakMap<SubAgentServiceContext, SubAgentService>();
 
@@ -25,11 +27,15 @@ export function createSubAgentService(ctx: SubAgentServiceContext) {
   const projectRoot = findProjectRoot(cwd) || cwd;
   const repo = new FileSubAgentRepository(join(projectRoot, ".pi", "subagents"));
   
-  // Pass the model value and provider from context if available
-  const executor = new PiSubAgentExecutor(cwd, modelValue as string | { id: string }, ctx.provider);
   const telemetry = new ConsoleTelemetryClient();
+  const tools = new DefaultToolRegistry();
+  const identity = new DefaultIdentityManager();
+  
+  // Pass the model value and provider from context if available
+  const executor = new PiSubAgentExecutor(cwd, telemetry, tools, identity, modelValue as string | { id: string }, ctx.provider);
   return new SubAgentService(repo, executor, telemetry, config);
 }
+
 
 // Retrieves an existing SubAgentService for the given context, or creates a new one.
 export function getOrCreateSubAgentService(ctx: SubAgentServiceContext): SubAgentService {

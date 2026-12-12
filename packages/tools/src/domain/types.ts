@@ -1,4 +1,5 @@
 import { TSchema } from 'typebox';
+import { Identity } from '@pi-extensions/identity';
 
 /**
  * Defines the contract for a tool that can be executed by an agent.

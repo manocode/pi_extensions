@@ -18,5 +18,6 @@ export interface SpanOptions {
 export interface TelemetryClient {
   startSpan(name: string, options?: SpanOptions): Span;
   endSpan(span: Span): void;
+  recordEvent(span: Span, eventName: string, attributes?: Record<string, any>): void;
   log(message: string, attributes?: Record<string, any>): void;
 }

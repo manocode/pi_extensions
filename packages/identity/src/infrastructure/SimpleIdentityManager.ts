@@ -40,7 +40,10 @@ export class SimpleIdentityManager implements IdentityManager {
   removeRole(id: string, role: string): void {
     const identity = this.identities.get(id);
     if (identity) {
-      identity.roles = identity.roles.filter(r => r !== role);
+      this.identities.set(id, {
+        ...identity,
+        roles: identity.roles.filter(r => r !== role)
+      });
     }
   }
 }

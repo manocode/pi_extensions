@@ -48,7 +48,7 @@ export class SubAgentService {
       throw new SubAgentQuotaError(this.maxSessions);
     }
 
-    const session = await this.executor.createSession(agent, task, onUpdate);
+    const session = await this.executor.createSession(agent, task, { onUpdate });
     const sessionId = `${type}-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
     this.sessionManager.set(sessionId, session);
     

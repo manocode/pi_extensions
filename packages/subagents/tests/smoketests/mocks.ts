@@ -6,10 +6,10 @@ import { TelemetryClient, Span } from "@pi-extensions/observability";
 
 export class MockTelemetryClient implements TelemetryClient {
   startSpan(name: string, options?: any): Span {
-    return { id: 'mock-id', name, startTime: Date.now(), attributes: {}, parentSpanId: undefined };
+    return { spanId: 'mock-id', traceId: 'mock-trace', name, startTime: new Date(), attributes: {}, parentSpanId: undefined };
   }
   endSpan(span: Span): void {}
-  log(message: string, attributes?: any): void {}
+  recordEvent(span: Span, eventName: string, attributes?: any): void {}
 }
 
 export class MockSubAgentRepo implements ISubAgentRepository {
@@ -60,7 +60,7 @@ export class MockSubAgentSession extends SubAgentSession {
 }
 
 export class MockSubAgentExecutor implements ISubAgentExecutor {
-  async createSession(agent: SubAgent, task: string): Promise<SubAgentSession> {
+  async createSession(agent: SubAgent, task: string, options?: any): Promise<SubAgentSession> {
     const session = new MockSubAgentSession(task);
     await session.sendPrompt(task);
     return session;

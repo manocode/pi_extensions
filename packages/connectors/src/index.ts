@@ -1,3 +1,2 @@
-export * from './domain/types.js';
-export * from './infrastructure/DefaultConnectorRegistry.js';
-export * from './infrastructure/HttpConnector.js';
+export * from './domain/connector.js';
+export * from './application/connector-registry.js';
