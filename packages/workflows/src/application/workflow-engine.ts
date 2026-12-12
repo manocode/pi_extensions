@@ -10,7 +10,7 @@ import {
 } from "../domain/types.js";
 import * as subagents from "@pi-extensions/subagents";
 import { TelemetryClient } from "@pi-extensions/observability";
-import { Planner, BasicPlanner } from "@pi-extensions/planning";
+import { Planner, DefaultPlanner } from "@pi-extensions/planning";
 
 export { type WorkflowProgress };
 
@@ -19,7 +19,7 @@ export class WorkflowEngine {
   constructor(
     private ctx: any, 
     private readonly telemetry: TelemetryClient,
-    private readonly planner: Planner = new BasicPlanner()
+    private readonly planner: Planner = new DefaultPlanner()
   ) {}
 
   async loadWorkflow(workflowName: string): Promise<WorkflowDefinition> {

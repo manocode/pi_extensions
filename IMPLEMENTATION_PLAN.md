@@ -1,68 +1,97 @@
 # Implementation Plan: pi-extensions Expansion
 
-This plan translates the technical design for the agentic framework expansion into actionable steps. The implementation is phased to ensure stability, starting with the foundation (Observability & Tools) and ending with advanced reasoning and quality assurance.
+This plan outlines the sequenced steps to transform `pi-extensions` into a comprehensive agentic framework, based on the `DESIGN.md` specification.
 
-## Phase 1: Core Infrastructure & Observability
-*Goal: Establish the foundation for tracking and capability management.*
+## Execution Strategy
+The implementation follows a "bottom-up" approach:
+1. **Consolidation**: Cleanup and standardization of domain types.
+2. **Contract Alignment**: Ensuring all interfaces match the technical specification.
+3. **Infrastructure**: Implementing the concrete providers for each layer.
+4. **Integration**: Wiring the layers into the existing `subagents`, `workflows`, and `memory` packages.
 
-- [ ] **Create `packages/observability`**
-    - [ ] Define `TelemetryClient` and `Span` interfaces in `src/domain/telemetry.ts`.
-    - [ ] Implement a basic `ConsoleTelemetryClient` in `src/infrastructure/console-telemetry.ts`.
-    - [ ] Setup `package.json` and `tsconfig.json` (NodeNext, composite: true).
-    - **Outcome**: Ability to trace agent operations via console logs.
-- [ ] **Create `packages/tools`**
-    - [ ] Define `Tool` and `ToolRegistry` interfaces in `src/domain/tool.ts`.
-    - [ ] Implement `ToolRegistry` in `src/application/tool-registry.ts`.
-    - [ ] Setup `package.json` and `tsconfig.json`.
-    - **Outcome**: A centralized system to register and execute tools.
+---
 
-## Phase 2: Integration & Governance
-*Goal: Decouple external systems and implement secure access control.*
+## Phase 1: Domain Type Consolidation & Cleanup
+**Goal**: Eliminate type duplication and establish `src/domain/types.ts` as the single source of truth for each package.
 
-- [ ] **Create `packages/connectors`**
-    - [ ] Define `BaseConnector` and `ConnectorRegistry` in `src/domain/connector.ts`.
-    - [ ] Implement `ConnectorRegistry` in `src/application/connector-registry.ts`.
-    - [ ] Setup `package.json` and `tsconfig.json`.
-    - **Outcome**: Standardized way to manage external service connections.
-- [ ] **Create `packages/identity`**
-    - [ ] Define `Identity` and `IdentityManager` in `src/domain/identity.ts`.
-    - [ ] Implement `IdentityManager` in `src/application/identity-manager.ts`.
-    - [ ] Setup `package.json` and `tsconfig.json`.
-    - **Outcome**: Role-based access control for agents and tools.
+- [ ] **Observability Consolidation**
+    - Move all interfaces from `packages/observability/src/domain/telemetry.ts` to `packages/observability/src/domain/types.ts`.
+    - Delete `packages/observability/src/domain/telemetry.ts`.
+- [ ] **Identity Consolidation**
+    - Move all interfaces from `packages/identity/src/domain/identity.ts` to `packages/identity/src/domain/types.ts`.
+    - Delete `packages/identity/src/domain/identity.ts`.
+- [ ] **Tools Consolidation**
+    - Move all interfaces from `packages/tools/src/domain/tool.ts` to `packages/tools/src/domain/types.ts`.
+    - Delete `packages/tools/src/domain/tool.ts`.
+- [ ] **Planning Consolidation**
+    - Consolidate all planning-related types (`Plan`, `PlanStep`, `Planner`) into `packages/planning/src/domain/types.ts`.
 
-## Phase 3: Reasoning & Quality
-*Goal: Introduce cognitive strategies and performance measurement.*
+---
 
-- [ ] **Create `packages/planning`**
-    - [ ] Define `PlanStep`, `Plan`, and `Planner` in `src/domain/plan.ts`.
-    - [ ] Implement a base `Planner` implementation in `src/application/basic-planner.ts`.
-    - [ ] Setup `package.json` and `tsconfig.json`.
-    - **Outcome**: Capability to decompose goals into sequenced steps.
-- [ ] **Create `packages/evaluation`**
-    - [ ] Define `EvaluationResult` and `Evaluator` in `src/domain/evaluation.ts`.
-    - [ ] Implement a basic `Evaluator` in `src/application/llm-evaluator.ts`.
-    - [ ] Setup `package.json` and `tsconfig.json`.
-    - **Outcome**: Ability to benchmark agent outputs against golden datasets.
+## Phase 2: Interface Alignment (Domain Layer)
+**Goal**: Update domain contracts to match the exact specifications in `DESIGN.md`.
 
-## Phase 4: System-wide Integration
-*Goal: Wire new layers into existing `pi-extensions` packages.*
+- [ ] **Planning Interface Update**
+    - Update `PlanStep` in `packages/planning/src/domain/types.ts` to include: `input`, `output`, `startTime`, `endTime`, `error`.
+    - Add `updatePlan(planId: string, updates: Partial<Plan>): Promise<Plan>` to the `Planner` interface in `packages/planning/src/domain/types.ts`.
+- [ ] **Evaluation Interface Update**
+    - Update `EvaluationResult` in `packages/evaluation/src/domain/types.ts` to include `metrics: Record<string, number>`.
+    - Update `Evaluator.evaluate` in `packages/evaluation/src/domain/types.ts` to accept an optional `input: any` parameter.
+- [ ] **Tools Interface Update**
+    - Standardize `Tool` and `ToolRegistry` in `packages/tools/src/domain/types.ts`.
+    - Update `ToolRegistry.executeTool` to include an optional `identity?: Identity` parameter.
+- [ ] **Identity Interface Update**
+    - Update `Identity` in `packages/identity/src/domain/types.ts` to include `roles: string[]` and `attributes: Record<string, any>`.
+    - Update `IdentityManager` in `packages/identity/src/domain/types.ts` to include `hasPermission`, `assignRole`, and `removeRole`.
+- [ ] **Observability & Connectors Verification**
+    - Ensure `Span` and `TelemetryClient` in `packages/observability/src/domain/types.ts` match Section 2.2 of `DESIGN.md`.
+    - Ensure `BaseConnector` and `ConnectorRegistry` in `packages/connectors/src/domain/types.ts` match Section 2.3 of `DESIGN.md`.
 
-- [ ] **Update `packages/subagents`**
-    - [ ] Integrate `ToolRegistry` into `SubAgentExecutor` for tool discovery and invocation.
-    - [ ] Integrate `IdentityManager` into `SubAgentService` for tool authorization.
-    - [ ] Instrument `SubAgentExecutor.execute` with `packages/observability` spans.
-    - [ ] Implement `PlanningSubAgent` using the `Planner` from `packages/planning`.
-    - **Outcome**: Sub-agents become governed, observable, and capable of planning.
-- [ ] **Update `packages/workflows`**
-    - [ ] Instrument workflow steps with `packages/observability` spans.
-    - [ ] Implement dynamic workflow generation using `packages/planning`.
-    - [ ] Create a test runner that uses `packages/evaluation` to verify workflow results.
-    - **Outcome**: Workflows become observable and evaluatable.
-- [ ] **Update `packages/memory`**
-    - [ ] Instrument memory read/write operations with `packages/observability` spans.
-    - **Outcome**: Insights into memory usage and retrieval efficiency.
+---
 
-## Final Verification
-- [ ] **Build All**: Execute `npm run build` to ensure no type errors across the monorepo.
-- [ ] **Integration Test**: Implement a test case where a `PlanningSubAgent` uses a `Tool` via a `Connector`, authorized by `IdentityManager`, and traced by `Observability`.
-- [ ] **Evaluation Run**: Run a sample workflow through the `Evaluator`.
+## Phase 3: Infrastructure Implementation
+**Goal**: Implement the concrete logic for the defined interfaces.
+
+- [ ] **Tool Registry Implementation**
+    - Update/Implement `DefaultToolRegistry` in `packages/tools/src/infrastructure/` to support `identity`-based execution and registry management.
+- [ ] **Identity Manager Implementation**
+    - Update/Implement `DefaultIdentityManager` in `packages/identity/src/infrastructure/` to support role and permission management.
+- [ ] **Telemetry Client Implementation**
+    - Update/Implement `DefaultTelemetryClient` in `packages/observability/src/infrastructure/` to handle non-blocking span and event recording.
+- [ ] **Connector Registry Implementation**
+    - Implement `DefaultConnectorRegistry` in `packages/connectors/src/infrastructure/`.
+- [ ] **Planner Implementation**
+    - Implement a basic `DefaultPlanner` in `packages/planning/src/infrastructure/` that supports plan creation and updates.
+
+---
+
+## Phase 4: Cross-Package Integration
+**Goal**: Integrate the new layers into the agentic workflow.
+
+- [ ] **SubAgent Integration**
+    - Update `SubAgentExecutor` to use `ToolRegistry` for tool discovery and invocation.
+    - Implement `PlanningSubAgent` as a specialized sub-agent using the `Planner` interface.
+    - Update `SubAgentService` to use `IdentityManager` for validating tool access permissions.
+    - Wrap the `SubAgentExecutor.execute` loop in a `TelemetryClient.startSpan` block for observability.
+- [ ] **Workflow Integration**
+    - Integrate `TelemetryClient` into the workflow engine to track each step as a `Span`.
+    - Implement dynamic workflow generation by integrating the `Planner` into the workflow creation process.
+    - Create a test runner in `packages/workflows` that executes workflows against a `GoldenDataset` and uses `Evaluator` to score results.
+- [ ] **Memory Integration**
+    - Wrap memory read/write operations with `TelemetryClient` spans to monitor retrieval efficiency and usage patterns.
+
+---
+
+## Mapping Summary
+
+| Task | Package | Files Affected |
+| :--- | :--- | :--- |
+| Consolidation | `observability`, `identity`, `tools`, `planning` | `src/domain/types.ts`, `src/domain/*.ts` (deleted) |
+| Planning Alignment | `planning` | `src/domain/types.ts` |
+| Evaluation Alignment | `evaluation` | `src/domain/types.ts` |
+| Tool Alignment | `tools` | `src/domain/types.ts` |
+| Identity Alignment | `identity` | `src/domain/types.ts` |
+| Infra Implementation | `tools`, `identity`, `observability`, `connectors`, `planning` | `src/infrastructure/*.ts` |
+| SubAgent Integration | `subagents` | `src/application/*.ts`, `src/infrastructure/*.ts` |
+| Workflow Integration | `workflows` | `src/application/*.ts`, `src/infrastructure/*.ts` |
+| Memory Integration | `memory` | `src/application/*.ts` |

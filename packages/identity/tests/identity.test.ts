@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { SimpleIdentityManager } from '../src/infrastructure/SimpleIdentityManager.js';
+import { DefaultIdentityManager } from '../src/infrastructure/DefaultIdentityManager.js';
 
-describe('SimpleIdentityManager', () => {
+describe('DefaultIdentityManager', () => {
   it('should assign and check roles', () => {
-    const manager = new SimpleIdentityManager();
+    const manager = new DefaultIdentityManager();
     const userId = 'user-123';
     
     manager.assignRole(userId, 'user');
@@ -12,7 +12,7 @@ describe('SimpleIdentityManager', () => {
   });
 
   it('should grant all permissions to admin role', () => {
-    const manager = new SimpleIdentityManager();
+    const manager = new DefaultIdentityManager();
     const adminId = 'admin-123';
     
     manager.assignRole(adminId, 'admin');
@@ -20,12 +20,12 @@ describe('SimpleIdentityManager', () => {
   });
 
   it('should handle users with no identity', () => {
-    const manager = new SimpleIdentityManager();
+    const manager = new DefaultIdentityManager();
     expect(manager.hasPermission('unknown', 'tool:execute')).toBe(false);
   });
 
   it('should remove roles correctly', () => {
-    const manager = new SimpleIdentityManager();
+    const manager = new DefaultIdentityManager();
     const userId = 'user-123';
     
     manager.assignRole(userId, 'user');
@@ -33,5 +33,15 @@ describe('SimpleIdentityManager', () => {
     
     manager.removeRole(userId, 'user');
     expect(manager.hasPermission(userId, 'tool:execute')).toBe(false);
+  });
+
+  it('should maintain identity attributes', () => {
+    const manager = new DefaultIdentityManager();
+    const userId = 'user-123';
+    manager.assignRole(userId, 'user');
+    const identity = manager.getIdentity(userId);
+    expect(identity).toBeDefined();
+    expect(identity?.id).toBe(userId);
+    expect(identity?.roles).toContain('user');
   });
 });

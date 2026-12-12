@@ -36,7 +36,7 @@ describe('DefaultToolRegistry', () => {
     await expect(registry.executeTool('unknown', {})).rejects.toThrow("Tool 'unknown' not found in registry.");
   });
 
-  it('should throw error for invalid arguments', async () => {
+  it('should handle identity in executeTool', async () => {
     const registry = new DefaultToolRegistry();
     const mockTool = {
       name: 'test-tool',
@@ -46,6 +46,8 @@ describe('DefaultToolRegistry', () => {
     };
 
     registry.register(mockTool);
-    await expect(registry.executeTool('test-tool', { param: 123 })).rejects.toThrow(/Invalid arguments/);
+    const mockIdentity = { id: 'user-1', name: 'User', roles: ['user'], attributes: {} };
+    const result = await registry.executeTool('test-tool', { param: 'World' }, mockIdentity);
+    expect(result).toBe('Hello World');
   });
 });

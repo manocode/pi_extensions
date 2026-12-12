@@ -2,9 +2,9 @@ import { Span, SpanOptions, TelemetryClient } from '../domain/types.js';
 import { randomUUID } from 'node:crypto';
 
 /**
- * A simple telemetry client that logs spans and events to the console.
+ * Provides a default implementation of a telemetry client that logs spans and events to the console.
  */
-export class ConsoleTelemetryClient implements TelemetryClient {
+export class DefaultTelemetryClient implements TelemetryClient {
   startSpan(name: string, options?: SpanOptions): Span {
     const span: Span = {
       id: randomUUID(),

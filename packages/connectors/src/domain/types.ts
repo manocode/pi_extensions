@@ -1,10 +1,11 @@
 /**
  * Base contract for external service connectors.
  */
-export interface BaseConnector {
-  readonly id: string;
-  readonly type: string;
-  execute(action: string, params: any): Promise<any>;
+export abstract class BaseConnector {
+  abstract readonly connectorId: string;
+  abstract connect(): Promise<void>;
+  abstract disconnect(): Promise<void>;
+  abstract checkHealth(): Promise<boolean>;
 }
 
 /**

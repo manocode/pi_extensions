@@ -4,7 +4,7 @@ import { SubAgentService } from "../application/sub-agent-service.js";
 import { findProjectRoot } from "../utils.js";
 import { join } from "node:path";
 import { SubAgentServiceConfig, SubAgentServiceContext, DEFAULT_SUB_AGENT_CONFIG } from "../domain/config.js";
-import { ConsoleTelemetryClient } from "@pi-extensions/observability";
+import { DefaultTelemetryClient } from "@pi-extensions/observability";
 import { DefaultToolRegistry } from "@pi-extensions/tools";
 import { DefaultIdentityManager } from "@pi-extensions/identity";
 
@@ -27,7 +27,7 @@ export function createSubAgentService(ctx: SubAgentServiceContext) {
   const projectRoot = findProjectRoot(cwd) || cwd;
   const repo = new FileSubAgentRepository(join(projectRoot, ".pi", "subagents"));
   
-  const telemetry = new ConsoleTelemetryClient();
+  const telemetry = new DefaultTelemetryClient();
   const tools = new DefaultToolRegistry();
   const identity = new DefaultIdentityManager();
   

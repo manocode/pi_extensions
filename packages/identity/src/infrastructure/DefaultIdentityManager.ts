@@ -1,9 +1,9 @@
 import { Identity, IdentityManager } from '../domain/types.js';
 
 /**
- * A basic implementation of an identity manager with role-based access control.
+ * Provides a default implementation of an identity manager with role-based access control.
  */
-export class SimpleIdentityManager implements IdentityManager {
+export class DefaultIdentityManager implements IdentityManager {
   private identities = new Map<string, Identity>();
   private rolePermissions: Record<string, string[]> = {
     'admin': ['*'],
@@ -13,6 +13,11 @@ export class SimpleIdentityManager implements IdentityManager {
 
   getIdentity(id: string): Identity | undefined {
     return this.identities.get(id);
+  }
+
+  hasRole(identityId: string, role: string): boolean {
+    const identity = this.getIdentity(identityId);
+    return identity ? identity.roles.includes(role) : false;
   }
 
   hasPermission(id: string, permission: string): boolean {
@@ -29,8 +34,12 @@ export class SimpleIdentityManager implements IdentityManager {
     return false;
   }
 
+  authorize(identityId: string, requiredPermission: string): boolean {
+    return this.hasPermission(identityId, requiredPermission);
+  }
+
   assignRole(id: string, role: string): void {
-    const identity = this.identities.get(id) || { id, roles: [], attributes: {} };
+    const identity = this.identities.get(id) || { id, name: 'Unknown', roles: [], attributes: {} };
     if (!identity.roles.includes(role)) {
       identity.roles.push(role);
       this.identities.set(id, identity);

@@ -20,18 +20,21 @@ The goal of this expansion is to transform `pi-extensions` from a basic sub-agen
 
 #### API Contracts
 ```typescript
-export interface Tool<TArgs = any, TResult = any> {
+import { TSchema } from 'typebox';
+import { Identity } from '@pi-extensions/identity';
+
+export interface Tool<TInput = any, TOutput = any> {
   readonly name: string;
   readonly description: string;
-  readonly schema: object; // JSON Schema for TArgs
-  execute(args: TArgs): Promise<TResult>;
+  readonly inputSchema: TSchema;
+  execute(input: TInput): Promise<TOutput>;
 }
 
 export interface ToolRegistry {
   register(tool: Tool): void;
   getTool(name: string): Tool | undefined;
   listTools(): Tool[];
-  executeTool(name: string, args: any): Promise<any>;
+  executeTool(name: string, args: any, identity?: Identity): Promise<any>;
 }
 ```
 
@@ -40,16 +43,20 @@ export interface ToolRegistry {
 
 #### API Contracts
 ```typescript
-export interface TelemetryClient {
-  log(level: 'info' | 'warn' | 'error', message: string, context?: any): void;
-  startSpan(name: string, parentSpanId?: string): Span;
-}
-
 export interface Span {
   readonly id: string;
-  addAttribute(key: string, value: any): void;
-  addEvent(name: string, attributes?: any): void;
-  end(): void;
+  readonly name: string;
+  readonly startTime: number;
+  endTime?: number;
+  readonly attributes: Record<string, any>;
+  readonly parentSpanId?: string;
+}
+
+export interface TelemetryClient {
+  startSpan(name: string, options?: { attributes?: Record<string, any>, parentSpanId?: string }): Span;
+  endSpan(span: Span): void;
+  recordEvent(span: Span, eventName: string, attributes?: Record<string, any>): void;
+  log(message: string, attributes?: Record<string, any>): void;
 }
 ```
 
@@ -78,20 +85,24 @@ export interface ConnectorRegistry {
 ```typescript
 export interface PlanStep {
   readonly id: string;
-  readonly action: string;
-  readonly args: any;
-  readonly expectedOutcome: string;
-  status: 'pending' | 'in_progress' | 'completed' | 'failed';
+  readonly description: string;
+  readonly status: 'pending' | 'in-progress' | 'completed' | 'failed';
+  readonly input?: any;
+  readonly output?: any;
+  readonly startTime?: Date;
+  readonly endTime?: Date;
+  readonly error?: string;
 }
 
 export interface Plan {
+  readonly id: string;
   readonly goal: string;
   readonly steps: PlanStep[];
 }
 
 export interface Planner {
-  plan(goal: string, context: any): Promise<Plan>;
-  updatePlan(plan: Plan, feedback: any): Promise<Plan>;
+  createPlan(goal: string): Promise<Plan>;
+  updatePlan(planId: string, updates: Partial<Plan>): Promise<Plan>;
 }
 ```
 
@@ -102,13 +113,18 @@ export interface Planner {
 ```typescript
 export interface Identity {
   readonly id: string;
-  readonly role: string;
-  readonly permissions: string[];
+  readonly name: string;
+  readonly roles: string[];
+  readonly attributes: Record<string, any>;
 }
 
 export interface IdentityManager {
-  getIdentity(agentId: string): Promise<Identity>;
-  authorize(agentId: string, permission: string): Promise<boolean>;
+  getIdentity(id: string): Identity | undefined;
+  hasRole(identityId: string, role: string): boolean;
+  hasPermission(id: string, permission: string): boolean;
+  authorize(identityId: string, requiredRole: string): boolean;
+  assignRole(id: string, role: string): void;
+  removeRole(id: string, role: string): void;
 }
 ```
 
@@ -119,12 +135,13 @@ export interface IdentityManager {
 ```typescript
 export interface EvaluationResult {
   readonly score: number; // 0 to 1
-  readonly reasoning: string;
-  readonly metrics: Record<string, any>;
+  readonly feedback: string;
+  readonly passed: boolean;
+  readonly metrics: Record<string, number>;
 }
 
 export interface Evaluator {
-  evaluate(input: any, output: any, reference: any): Promise<EvaluationResult>;
+  evaluate(output: any, expected: any, input?: any): Promise<EvaluationResult>;
 }
 ```
 
@@ -159,3 +176,24 @@ export interface Evaluator {
 - All new packages will use `NodeNext` module resolution.
 - Strict TypeScript typing will be maintained.
 - Packages will be structured with `src/domain`, `src/application`, and `src/infrastructure` to maintain architectural consistency.
+
+---
+
+## 5. Domain Type Consolidation & Refactoring
+
+To ensure a single source of truth and eliminate type duplication across the monorepo, the following refactoring rules are applied:
+
+### 5.1 Consolidation Strategy
+In every package, all domain interfaces and types must be consolidated into a single file: `src/domain/types.ts` (or `src/domain/index.ts` if it's the primary entry point for the domain).
+
+### 5.2 Required Cleanup
+- **`packages/observability`**: Merge `src/domain/telemetry.ts` into `src/domain/types.ts`. Delete `src/domain/telemetry.ts`.
+- **`packages/identity`**: Merge `src/domain/identity.ts` into `src/domain/types.ts`. Delete `src/domain/identity.ts`.
+- **`packages/tools`**: Merge `src/domain/tool.ts` into `src/domain/types.ts`. Delete `src/domain/tool.ts`.
+- **`packages/planning`**: Consolidate all planning types (Plan, PlanStep, Planner) into `src/domain/types.ts`.
+
+### 5.3 Interface Alignment
+- **Planning**: Restore the `updatePlan` method and detailed `PlanStep` structure as defined in Section 2.4.
+- **Evaluation**: Restore the input parameter in `Evaluator.evaluate` and include `metrics` in `EvaluationResult` as defined in Section 2.6.
+- **Tools**: Standardize the `DefaultToolRegistry` implementation in `src/infrastructure` to fully match the `ToolRegistry` contract in Section 2.1, including `identity` support.
+- **Identity**: Unify `Identity` and `IdentityManager` to provide a consistent governance model across the monorepo.

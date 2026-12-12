@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { ConsoleTelemetryClient } from '../packages/observability/src/infrastructure/ConsoleTelemetryClient';
 import { DefaultToolRegistry, Tool } from '../packages/tools/src/infrastructure/DefaultToolRegistry';
 import { DefaultIdentityManager, Identity } from '../packages/identity/src/application/identity-manager';
-import { BasicPlanner } from '../packages/planning/src/application/basic-planner';
+import { DefaultPlanner } from '../packages/planning/src/infrastructure/DefaultPlanner';
 import { LLMEvaluator } from '../packages/evaluation/src/application/llm-evaluator';
 import { WorkflowEngine } from '../packages/workflows/src/application/workflow-engine';
 import { PiSubAgentExecutor } from '../packages/subagents/src/infrastructure/pi-sub-agent-executor';
@@ -38,7 +38,7 @@ describe('Agentic Framework Integration', () => {
   const telemetry = new ConsoleTelemetryClient();
   const toolRegistry = new DefaultToolRegistry();
   const identityManager = new DefaultIdentityManager();
-  const planner = new BasicPlanner();
+  const planner = new DefaultPlanner();
   const evaluator = new LLMEvaluator();
 
   it('should register and execute a tool', async () => {

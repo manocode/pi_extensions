@@ -1,2 +1,2 @@
-export * from './domain/telemetry.js';
-export * from './infrastructure/console-telemetry.js';
+export * from './domain/types.js';
+export * from './infrastructure/DefaultTelemetryClient.js';

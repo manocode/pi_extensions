@@ -1,6 +1,5 @@
 import { SubAgentService } from "./sub-agent-service.js";
-import { Planner, Plan } from "@pi-extensions/planning";
-import { BasicPlanner } from "@pi-extensions/planning";
+import { Planner, Plan, DefaultPlanner } from "@pi-extensions/planning";
 
 /**
  * A specialized sub-agent that uses a planner to decompose goals before execution.
@@ -8,7 +7,7 @@ import { BasicPlanner } from "@pi-extensions/planning";
 export class PlanningSubAgent {
   constructor(
     private readonly subAgentService: SubAgentService,
-    private readonly planner: Planner = new BasicPlanner()
+    private readonly planner: Planner = new DefaultPlanner()
   ) {}
 
   /**

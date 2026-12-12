@@ -4,14 +4,28 @@ import { BaseConnector } from '../domain/types.js';
  * A sample connector for making HTTP requests to external APIs.
  */
 export class HttpConnector implements BaseConnector {
-  readonly id = 'http-connector';
-  readonly type = 'http';
+  readonly connectorId = 'http-connector';
 
-  async execute(action: string, params: { url: string, method?: string, body?: any }): Promise<any> {
-    const response = await fetch(params.url, {
-      method: params.method || 'GET',
-      body: params.body ? JSON.stringify(params.body) : undefined,
-      headers: { 'Content-Type': 'application/json' },
+  async connect(): Promise<void> {
+    console.log(`Connecting to HTTP service...`);
+  }
+
+  async disconnect(): Promise<void> {
+    console.log(`Disconnecting from HTTP service...`);
+  }
+
+  async checkHealth(): Promise<boolean> {
+    return true;
+  }
+
+  async execute(method: string, options: { url: string, body?: any, headers?: Record<string, string> }): Promise<any> {
+    const response = await fetch(options.url, {
+      method: method.toUpperCase(),
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers,
+      },
+      body: options.body ? JSON.stringify(options.body) : undefined,
     });
 
     if (!response.ok) {

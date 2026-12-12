@@ -1,2 +1,2 @@
-export * from './domain/evaluation.js';
+export * from './domain/types.js';
 export * from './application/llm-evaluator.js';
