@@ -40,7 +40,7 @@ const listSubAgentsTool = defineTool({
         try {
         const list = await service.listSubAgents();
         return {
-            content: [{ type: "text", text: list.length > 0 ? list.map(a => a.id).join("\n") : "No sub-agents found." }],
+            content: [{ type: "text", text: list.length > 0 ? list.map(a => a.name).join("\n") : "No sub-agents found." }],
             details: {},
         };
         } catch (e: any) {

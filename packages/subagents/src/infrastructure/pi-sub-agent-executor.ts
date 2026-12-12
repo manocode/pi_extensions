@@ -1,9 +1,11 @@
 import { createAgentSession } from "@earendil-works/pi-coding-agent";
+import { createMemoryTools } from "@pi-extensions/memory";
 import type { ISubAgentExecutor } from "../domain/sub-agent-executor.js";
 import type { SubAgent } from "../domain/sub-agent.js";
 import { PiSubAgentSession } from "./pi-sub-agent-session.js";
 import { TransientExecutionError } from "../domain/errors.js";
 import { SubAgentEventType } from "../domain/sub-agent-session.js";
+import { join } from "node:path";
 
 // Creates sub-agent sessions by spawning dedicated Pi agent sessions with specialized context.
 export class PiSubAgentExecutor implements ISubAgentExecutor {
@@ -16,7 +18,7 @@ export class PiSubAgentExecutor implements ISubAgentExecutor {
   // Spawns a Pi agent session with sub-agent context and starts the task.
   async createSession(agent: SubAgent, task: string, onUpdate?: (event: { type: SubAgentEventType, message: string }) => void) {
     try {
-      const options: { cwd: string; model?: string | { id: string }; provider?: string } = { cwd: this.cwd };
+      const options: any = { cwd: this.cwd };
       
       // Prioritize the model defined in the sub-agent's YAML header, 
       // then fall back to the model provided by the calling agent.
@@ -27,6 +29,12 @@ export class PiSubAgentExecutor implements ISubAgentExecutor {
       if (this.provider) {
         options.provider = this.provider;
       }
+
+      // Give the sub-agent its own isolated memory storage in .pi/subagents/{agent-name}
+      // The memory repository will automatically append '/memory' to this path.
+      const memoryRootDir = join(this.cwd, ".pi", "subagents", agent.name);
+      options.customTools = createMemoryTools(memoryRootDir);
+
       const { session } = await createAgentSession(options);
       
       const piSession = new PiSubAgentSession(session, agent.name);
@@ -45,6 +53,9 @@ ${agent.description}
 
 ### Specialized Context
 ${agent.context}
+
+### Memory Tools
+You have access to long-term memory tools (save_memory, get_memory, list_memories, delete_memory). Use these to persist important information across sessions or retrieve knowledge specific to your role.
 
 ### Instructions
 1. **Role Adherence**: Operate strictly within your defined expertise. Use the provided specialized context to inform your decisions and responses.
