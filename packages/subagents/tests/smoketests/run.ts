@@ -1,5 +1,5 @@
 import { SubAgentService } from "../../src/application/sub-agent-service";
-import { MockSubAgentRepo, MockSubAgentExecutor, MockSubAgentSession } from "./mocks";
+import { MockSubAgentRepo, MockSubAgentExecutor, MockSubAgentSession, MockTelemetryClient } from "./mocks";
 import { SubAgentNotFoundException } from "../../src/domain/errors";
 import { SubAgentEventType } from "../../src/domain/sub-agent-session";
 
@@ -8,10 +8,11 @@ async function runTests() {
 
   const repo = new MockSubAgentRepo();
   const executor = new MockSubAgentExecutor();
+  const telemetry = new MockTelemetryClient();
   
   repo.addAgent({ id: "test-agent", name: "Test Agent", description: "A mock agent" });
 
-  const service = new SubAgentService(repo, executor);
+  const service = new SubAgentService(repo, executor, telemetry);
 
   // --- Scenario 1: Basic Sub-Agent Call ---
   console.log("Scenario 1: Basic Sub-Agent Call");
@@ -40,7 +41,7 @@ async function runTests() {
   // --- Scenario 2: Session Lifecycle & TTL ---
   console.log("\nScenario 2: Session Lifecycle & TTL");
   try {
-    const ttlService = new SubAgentService(repo, executor, {
+    const ttlService = new SubAgentService(repo, executor, telemetry, {
       sessionTtl: 100,
       pruneInterval: 50
     });

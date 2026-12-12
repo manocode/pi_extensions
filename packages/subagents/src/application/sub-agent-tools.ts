@@ -1,5 +1,5 @@
 import { defineTool } from "@earendil-works/pi-coding-agent";
-import { getOrCreateSubAgentService } from "./subagent.js";
+import { getOrCreateSubAgentService } from "../infrastructure/sub-agent-factory.js";
 import { Type } from "typebox";
 
 const subagentTool = defineTool({

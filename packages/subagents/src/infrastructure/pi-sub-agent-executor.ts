@@ -90,7 +90,7 @@ You can create and maintain your own specialized skills (guidelines) to improve 
     const skillsDir = join(this.cwd, ".pi", "subagents", agentName, "skills");
     try {
       const entries = await readdir(skillsDir, { withFileTypes: true });
-      const skills = [];
+      const skills: string[] = [];
 
       for (const entry of entries) {
         if (entry.isDirectory()) {

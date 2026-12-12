@@ -1,6 +1,6 @@
 import type { InputEvent, ExtensionAPI, ExtensionCommandContext, ExtensionContext,ExtensionHandler,InputEventResult } from "@earendil-works/pi-coding-agent";
-import { createSubAgentService } from "./subagent.js";
-import { SubAgentEventType } from "./domain/sub-agent-session.js";
+import { createSubAgentService } from "../infrastructure/sub-agent-factory.js";
+import { SubAgentEventType } from "../domain/sub-agent-session.js";
 
 // Handles the /subagent command from the UI.
 export async function SubagentCommandHandler(args: string, ctx: ExtensionCommandContext, pi: ExtensionAPI, handle: string) {
