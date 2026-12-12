@@ -19,6 +19,7 @@
   "dependencies": {
     "@earendil-works/pi-coding-agent": "^1.7.0",
     "@earendil-works/pi-tui": "^1.0.0",
+    "@pi-extensions/core": "*",
     "@pi-extensions/identity": "*",
     "@pi-extensions/memory": "*",
     "@pi-extensions/observability": "*",

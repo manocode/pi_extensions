@@ -23,7 +23,7 @@ export class PiSubAgentExecutor implements ISubAgentExecutor {
   ) {}
 
   // Spawns a Pi agent session with sub-agent context and starts the task.
-  async createSession(agent: SubAgent, task: string, options?: { onUpdate?: (event: { type: SubAgentEventType, message: string }) => void, identityId?: string }) {
+  async createSession(agent: SubAgent, task: string, options?: { onUpdate?: (event: { type: SubAgentEventType, message: string }) => void, identityId?: string, context?: any }) {
     const span = this.telemetry.startSpan(`createSession:${agent.name}`, { attributes: { task } });
     try {
       const sessionOptions: any = { cwd: this.cwd };
@@ -56,7 +56,7 @@ export class PiSubAgentExecutor implements ISubAgentExecutor {
 
       const { session } = await createAgentSession(sessionOptions);
       
-      const piSession = new PiSubAgentSession(session, agent.name);
+      const piSession = new PiSubAgentSession(session, agent.name, options?.context);
       
       if (options?.onUpdate) {
         piSession.on(SubAgentEventType.UPDATE, (msg) => options.onUpdate!({ type: SubAgentEventType.UPDATE, message: msg }));

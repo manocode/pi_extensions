@@ -28,3 +28,20 @@ export interface WorkflowProgress {
   currentStepIndex: number;
   totalSteps: number;
 }
+
+export type StepStatus = 'Pending' | 'Running' | 'Completed' | 'Failed';
+
+export interface WorkflowStepState {
+  status: StepStatus;
+  startTime?: Date;
+  endTime?: Date;
+  durationMs?: number;
+  error?: string;
+  output?: string;
+}
+
+export interface WorkflowTUIState {
+  workflowId: string;
+  steps: Record<string, WorkflowStepState>;
+  overallStatus: StepStatus;
+}

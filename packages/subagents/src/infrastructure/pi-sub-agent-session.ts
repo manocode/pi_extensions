@@ -1,4 +1,4 @@
-import { SubAgentSession, SubAgentEventType } from "../domain/sub-agent-session.js";
+import { SubAgentSession, SubAgentEventType, type AgentCallContext, type SubAgentExecutionMetrics } from "../domain/sub-agent-session.js";
 import type { AgentSession } from "@earendil-works/pi-coding-agent";
 import { TransientExecutionError } from "../domain/errors.js";
 import { randomUUID } from "node:crypto";
@@ -6,11 +6,16 @@ import { randomUUID } from "node:crypto";
 // Implementation of a sub-agent session using the Pi coding agent SDK.
 export class PiSubAgentSession extends SubAgentSession {
   public readonly id = randomUUID();
+  public context?: AgentCallContext;
+  public metrics?: SubAgentExecutionMetrics;
+
   constructor(
     private readonly session: AgentSession,
-    private readonly agentName: string
+    private readonly agentName: string,
+    context?: AgentCallContext
   ) {
     super();
+    this.context = context;
   }
 
   // Sends a prompt to the Pi agent session and returns the response.

@@ -18,6 +18,29 @@ export interface SubAgentSessionEvents {
   [SubAgentEventType.ERROR]: (error: Error) => void;
 }
 
+export interface AgentCallContext {
+  agentId: string;
+  depth: number;
+  parentAgentId?: string;
+  breadcrumbs: string[];
+}
+
+export interface SubAgentExecutionMetrics {
+  durationMs: number;
+  tokensUsed?: number;
+  startTime: Date;
+  endTime: Date;
+}
+
+export interface EnhancedSubAgentMessage {
+  sessionId: string;
+  content: string;
+  context: AgentCallContext;
+  metrics?: SubAgentExecutionMetrics;
+  isPinned?: boolean;
+  status: 'Running' | 'Completed' | 'Error';
+}
+
 /**
  * Manages the lifecycle and interaction with a running sub-agent session.
  */
