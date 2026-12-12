@@ -17,5 +17,5 @@ export interface ToolRegistry {
   register(tool: Tool): void;
   getTool(name: string): Tool | undefined;
   listTools(): Tool[];
-  executeTool(name: string, args: any): Promise<any>;
+  executeTool(name: string, args: any, identity?: Identity): Promise<any>;
 }
