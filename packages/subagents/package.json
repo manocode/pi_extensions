@@ -14,7 +14,7 @@
   },
   "scripts": {
     "build": "tsc",
-    "test": "echo \"No tests yet\""
+    "test": "vitest run tests"
   },
   "dependencies": {
     "@earendil-works/pi-coding-agent": "^1.7.0",
