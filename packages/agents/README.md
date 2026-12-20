@@ -1,6 +1,6 @@
 # @pi-extensions/agents
 
-A Pi extension that discovers specialized agents from `.pi/agents/*/AGENT.md` and lets the main agent delegate to them.
+A Pi extension that discovers specialized agents from `.pi/agents/*/AGENT.md` — plus `~/.pi/extensions/agents/*/AGENT.md` when `piExtensions.location` is `Global` — and lets the main agent delegate to them.
 
 Each agent runs as its own Pi agent session with its own system prompt, optional model, optional tool allowlist, and its own private memory directory. The main agent gets two tools, a set of slash commands, and a custom renderer for agent output.
 
@@ -75,9 +75,12 @@ Command registration is best-effort: if discovery throws, the error is logged an
 
 ```ts
 import { createAgentService, findProjectRoot } from '@pi-extensions/agents';
+import { loadExtensionLayout } from '@pi-extensions/settings';
 
 const root = findProjectRoot(process.cwd()) ?? process.cwd();
 const service = createAgentService({ cwd: root });
+// or pass a pre-resolved layout:
+const serviceWithLayout = createAgentService({ cwd: root, layout: loadExtensionLayout({ cwd: root }) });
 try {
     const result = await service.callAgent('architect', 'Design the memory layout');
     console.log(result);
@@ -136,12 +139,12 @@ All extend `AgentDomainError`: `AgentNotFoundException`, `AgentSessionNotFoundEx
 
 What actually happens on every agent call, in order:
 
-1. **Lookup.** `FileAgentRepository` parses `.pi/agents/<type>/AGENT.md`. A missing file is `AgentNotFoundException`.
+1. **Lookup.** `FileAgentRepository` parses `<agentsDir>/<type>/AGENT.md`. `createAgentService` builds one repository per read layer and wraps them in `LayeredAgentRepository`, which returns the first hit and merges `findAll` by agent name. A missing file is `AgentNotFoundException`.
 2. **Quota.** The per-service limit (`maxConcurrentSessions`, 10) and the process-wide `globalSessionLimiter` (10) are both checked before any session is created.
 3. **Session creation.** `PiAgentExecutor` resolves the model, builds the tool set, and calls `createAgentSession`.
 4. **Tool gating.** Each entry in `allowedTools` is checked against the identity via `authorize(identityId, 'tool:<name>')` or `authorize(identityId, 'tool:execute')`. Denied tools are skipped and recorded as a `tool_denied` telemetry event — they do not fail the call. The four memory tools are **always** added regardless of `allowedTools`.
 5. **System prompt assembly.** `systemPrompt` from frontmatter, or a generated default that embeds the agent name, description, and context, plus a mandatory-memory-usage section. Then a skills manifest, then a restricted-tools note when `allowedTools` is set.
-6. **Skill discovery.** `.pi/agents/<agent>/skills/<skill>/SKILL.md` directories are read; the first line of each becomes the description in a `<skills>` manifest injected into the system prompt. Agents are told to keep their skills under their own directory and **not** to use the shared `.pi/skills/` (reserved for the main agent).
+6. **Skill discovery.** `<agentsDir>/<agent>/skills/<skill>/SKILL.md` directories are read from every read layer, highest precedence first, and deduplicated by skill name. The first line of each becomes the description in a `<skills>` manifest injected into the system prompt. Agents are told to keep their skills under their own directory and **not** to use the shared `.pi/skills/` (reserved for the main agent).
 7. **Prompt.** `sendPrompt` runs with `executionTimeoutMs` (10 min) enforced via `Promise.race`, aborting the session on timeout and raising `AgentTimeoutError`. Failures are wrapped in `TransientExecutionError`.
 8. **Cleanup.** `dispose()` runs the session teardown and releases the global slot.
 

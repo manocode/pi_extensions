@@ -33,7 +33,8 @@ src/
     agent-handlers.ts          AgentCommandHandler, InputHandler (mention grammar)
     planning-agent.ts          PlanningAgent
   infrastructure/
-    file-agent-repo.ts         AGENT.md parsing
+    file-agent-repo.ts         AGENT.md parsing for one scope
+    layered-agent-repo.ts      LayeredAgentRepository — first scope wins, findAll merges by name
     pi-agent-executor.ts       createAgentSession, tool gating, system prompt, skills manifest
     pi-agent-session.ts        SDK session wrapper with timeout
     agent-factory.ts           createAgentService wiring
@@ -48,6 +49,7 @@ tests/
   integration.test.ts
   pi-agent-session.test.ts
   agent-service.test.ts
+  layered-agent-repo.test.ts
   tui-state-store.test.ts
   smoketests/run.ts               manual script, NOT collected by vitest
 ```
@@ -59,20 +61,21 @@ npm run build -w @pi-extensions/agents
 npx vitest run packages/agents
 ```
 
-Dependencies: `@earendil-works/pi-ai`, `-coding-agent`, `-tui`, `@pi-extensions/{identity,memory,observability,planning,tools}`, `js-yaml`, `typebox`. Adding another is a design decision, not a detail — the domain and application layers should stay SDK-free.
+Dependencies: `@earendil-works/pi-ai`, `-coding-agent`, `-tui`, `@pi-extensions/{identity,memory,observability,planning,settings,tools}`, `js-yaml`, `typebox`. Adding another is a design decision, not a detail — the domain and application layers should stay SDK-free.
 
 ## Invariants — do not regress these
 
 1. **Quota accounting is symmetric.** `startAgent` calls `globalSessionLimiter.tryAcquire()`, releases it in the executor-failure `catch`, and `SessionManager.delete` releases it through its `onDelete` callback. Every new exit path must release exactly once; the limiter only decrements while `active > 0`, so a double release silently under-counts.
 2. **`callAgent` cleans up in `finally` and swallows cleanup errors.** A `dispose()` failure must not replace the real result or error.
 3. **`assertResourceName` gates every path built from a name.** `FileAgentRepository.findById` and `findAll` both validate before `resolveWithin`. Never `join(baseDir, type)` directly.
-4. **Missing files are `null` / skipped, not errors.** Only non-`ENOENT` I/O errors propagate. `findAll` skips directories without an `AGENT.md`.
-5. **Frontmatter parsing is non-greedy and anchored** — same rule as `@pi-extensions/memory`. Content after the block is the agent's context; it may contain `---`.
-6. **A missing `model` fails the call.** `AgentConfigurationException` rather than silent fallback to the parent model. This is deliberate: an agent's model is part of its definition.
-7. **Memory tools are always injected**, even when `allowedTools` omits them. Per-agent memory is the package's main differentiator; removing it changes every agent's behaviour.
-8. **Denied tools are skipped, not fatal.** A tool the identity cannot use is logged as `tool_denied` telemetry and dropped from `customTools`.
-9. **`EventStream`, not `EventEmitter`.** The domain layer must stay free of Node built-ins; `AgentSession` exposes `on`/`off`/`emit` over the private stream.
-10. **Session lifecycle is owned by `SessionManager`.** Nothing else disposes sessions or clears the prune timer.
+4. **Directories come from `ExtensionLayout`, not `join(projectRoot, '.pi', 'agents')`.** `createAgentService` builds one `FileAgentRepository` per read layer and wraps them in `LayeredAgentRepository` (first layer wins, `findAll` merges by name). `PiAgentExecutor` receives the same layers as `AgentResourceDirs` and uses them for per-agent memory and `skills/` discovery, so a `Global` layout changes all three together. The constructor default — a single `<cwd>/.pi/agents` — exists only for direct construction in tests.
+5. **Missing files are `null` / skipped, not errors.** Only non-`ENOENT` I/O errors propagate. `findAll` skips directories without an `AGENT.md`.
+6. **Frontmatter parsing is non-greedy and anchored** — same rule as `@pi-extensions/memory`. Content after the block is the agent's context; it may contain `---`.
+7. **A missing `model` fails the call.** `AgentConfigurationException` rather than silent fallback to the parent model. This is deliberate: an agent's model is part of its definition.
+8. **Memory tools are always injected**, even when `allowedTools` omits them. Per-agent memory is the package's main differentiator; removing it changes every agent's behaviour.
+9. **Denied tools are skipped, not fatal.** A tool the identity cannot use is logged as `tool_denied` telemetry and dropped from `customTools`.
+10. **`EventStream`, not `EventEmitter`.** The domain layer must stay free of Node built-ins; `AgentSession` exposes `on`/`off`/`emit` over the private stream.
+11. **Session lifecycle is owned by `SessionManager`.** Nothing else disposes sessions or clears the prune timer.
 
 ## Known layering wart
 

@@ -1,4 +1,7 @@
 {
+  "piExtensions": {
+    "location": "Project"
+  },
   "extensions": [
     "../packages/agents/dist/index.js",
     "../packages/workflows/dist/index.js",

@@ -6,6 +6,13 @@ import * as yaml from 'js-yaml';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { WorkflowEngine } from '../src/application/workflow-engine.js';
 
+const telemetry: TelemetryClient = {
+    startSpan: () => ({ id: 'span', name: 'test', startTime: Date.now(), attributes: {} }),
+    endSpan: () => undefined,
+    recordEvent: () => undefined,
+    log: () => undefined,
+};
+
 describe('WorkflowEngine loading', () => {
     let root: string;
     let engine: WorkflowEngine;
@@ -13,12 +20,6 @@ describe('WorkflowEngine loading', () => {
     beforeEach(async () => {
         root = await mkdtemp(path.join(tmpdir(), 'pi-workflows-'));
         await mkdir(path.join(root, '.pi'), { recursive: true });
-        const telemetry: TelemetryClient = {
-            startSpan: () => ({ id: 'span', name: 'test', startTime: Date.now(), attributes: {} }),
-            endSpan: () => undefined,
-            recordEvent: () => undefined,
-            log: () => undefined,
-        };
         engine = new WorkflowEngine({ cwd: root }, telemetry);
     });
 
@@ -65,5 +66,50 @@ describe('WorkflowEngine loading', () => {
 
     it.each(['..', '../etc', 'a/b', 'a\\b', '.hidden', ''])('rejects unsafe workflow name %j', async (name) => {
         await expect(engine.loadWorkflow(name)).rejects.toThrow('Invalid workflow name');
+    });
+
+    it('searches later workflow directories and lets the first one win', async () => {
+        const globalRoot = await mkdtemp(path.join(tmpdir(), 'pi-workflows-global-'));
+        const layered = new WorkflowEngine(
+            {
+                cwd: root,
+                layout: {
+                    mode: 'Global',
+                    layers: [
+                        { scope: 'Project', baseDir: path.join(root, '.pi') },
+                        { scope: 'Global', baseDir: globalRoot },
+                    ],
+                    writeLayer: { scope: 'Global', baseDir: globalRoot },
+                    baseDirs: [path.join(root, '.pi'), globalRoot],
+                    writeBaseDir: globalRoot,
+                    dirs: (kind) => [path.join(root, '.pi', kind), path.join(globalRoot, kind)],
+                    writeDir: (kind) => path.join(globalRoot, kind),
+                },
+            },
+            telemetry,
+        );
+        const write = async (baseDir: string, name: string): Promise<void> => {
+            const dir = path.join(baseDir, 'workflows', name);
+            await mkdir(dir, { recursive: true });
+            await writeFile(
+                path.join(dir, 'WORKFLOW.yaml'),
+                yaml.dump({
+                    name: `Shared ${baseDir}`,
+                    steps: [{ id: 'step1', agent: 'coder', prompt: 'Do work', sequential: true }],
+                }),
+                'utf8',
+            );
+        };
+
+        await write(globalRoot, 'shared');
+        try {
+            await expect(layered.loadWorkflow('shared')).resolves.toMatchObject({ name: `Shared ${globalRoot}` });
+
+            await write(path.join(root, '.pi'), 'shared');
+            const definition = await layered.loadWorkflow('shared');
+            expect(definition.name).toBe(`Shared ${path.join(root, '.pi')}`);
+        } finally {
+            await rm(globalRoot, { recursive: true, force: true });
+        }
     });
 });

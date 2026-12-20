@@ -1,3 +1,4 @@
+import type { Dirent } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Api, Model } from '@earendil-works/pi-ai/compat';
@@ -18,6 +19,14 @@ import { DEFAULT_AGENT_CONFIG } from '../domain/config.js';
 import { AgentConfigurationException, TransientExecutionError } from '../domain/errors.js';
 import { PiAgentSession } from './pi-agent-session.js';
 
+/** Directories an agent's skills and memory are read from and written to. */
+export interface AgentResourceDirs {
+    /** Agent directories in read precedence order, each containing `<agentName>/AGENT.md`. */
+    readonly readDirs: readonly string[];
+    /** Agent directory new skills and memory are written to. */
+    readonly writeDir: string;
+}
+
 // Creates agent sessions by spawning dedicated Pi agent sessions with specialized context.
 export class PiAgentExecutor implements AgentExecutor {
     constructor(
@@ -29,6 +38,10 @@ export class PiAgentExecutor implements AgentExecutor {
         private readonly resolveModel?: (modelId: string) => Model<Api> | undefined,
         private readonly defaultIdentityId?: string,
         private readonly executionTimeoutMs: number = DEFAULT_AGENT_CONFIG.executionTimeoutMs,
+        private readonly agentDirs: AgentResourceDirs = {
+            readDirs: [join(cwd, '.pi', 'agents')],
+            writeDir: join(cwd, '.pi', 'agents'),
+        },
     ) {}
 
     // Spawns a Pi agent session with agent context and starts the task.
@@ -59,8 +72,11 @@ export class PiAgentExecutor implements AgentExecutor {
                 sessionOptions.model = model;
             }
 
-            const memoryRootDir = join(this.cwd, '.pi', 'agents', agent.name);
-            const memoryTools = createMemoryTools(memoryRootDir);
+            const agentWriteDir = join(this.agentDirs.writeDir, agent.name);
+            const memoryTools = createMemoryTools({
+                readBaseDirs: this.agentDirs.readDirs.map((dir) => join(dir, agent.name)),
+                writeBaseDir: agentWriteDir,
+            });
 
             const customTools: ToolDefinition[] = [...memoryTools];
             if (agent.allowedTools) {
@@ -137,8 +153,8 @@ This ensures you 'learn' from your experiences and maintain consistency across d
 
 ### Skill Management
 You can create and maintain your own specialized skills (guidelines) to improve your performance. 
-- **Location**: Always place your skills in \`.pi/agents/${agent.name}/skills/{skill-name}/SKILL.md\`.
-- **Constraint**: Do NOT place your skills in the global \`.pi/skills/\` directory. This directory is reserved for the main agent.
+- **Location**: Always place your skills in \`${toDisplayPath(agentWriteDir)}/skills/{skill-name}/SKILL.md\`.
+- **Constraint**: Do NOT place your skills in the shared \`.pi/skills/\` directory. This directory is reserved for the main agent.
 
 ### Instructions
 1. **Memory Retrieval**: Before starting a task, consider using \`list_memories\` or \`get_memory\` to retrieve any relevant previously saved knowledge or decisions related to the current task.
@@ -178,34 +194,44 @@ You can create and maintain your own specialized skills (guidelines) to improve 
         }
     }
 
+    // Builds a manifest of every skill visible to an agent, preferring the highest-precedence scope.
     private async getSkillsManifest(agentName: string): Promise<string> {
-        const skillsDir = join(this.cwd, '.pi', 'agents', agentName, 'skills');
-        try {
-            const entries = await readdir(skillsDir, { withFileTypes: true });
-            const skills: string[] = [];
+        const skillsDirs = this.agentDirs.readDirs.map((dir) => join(dir, agentName, 'skills'));
+        const seen = new Set<string>();
+        const skills: string[] = [];
+
+        for (const skillsDir of skillsDirs) {
+            let entries: Dirent[];
+            try {
+                entries = await readdir(skillsDir, { withFileTypes: true });
+            } catch {
+                continue;
+            }
 
             for (const entry of entries) {
-                if (entry.isDirectory()) {
-                    const skillPath = join(skillsDir, entry.name, 'SKILL.md');
-                    try {
-                        const content = await readFile(skillPath, 'utf-8');
-                        const description = content.split('\n')[0].replace(/^#\s+/, '').trim();
-                        skills.push(
-                            `<skill>
+                if (!entry.isDirectory() || seen.has(entry.name)) continue;
+                seen.add(entry.name);
+
+                const skillPath = join(skillsDir, entry.name, 'SKILL.md');
+                try {
+                    const content = await readFile(skillPath, 'utf-8');
+                    const description = content.split('\n')[0].replace(/^#\s+/, '').trim();
+                    skills.push(
+                        `<skill>
     <name>${entry.name}</name>
     <description>${description}</description>
     <location>${skillPath}</location>
   </skill>`,
-                        );
-                    } catch {
-                        // SKILL.md not found in this directory, skip
-                    }
+                    );
+                } catch {
+                    // SKILL.md not found in this directory, skip
                 }
             }
+        }
 
-            if (skills.length === 0) return '';
+        if (skills.length === 0) return '';
 
-            return `\n\n<skills>
+        return `\n\n<skills>
 The following skills provide specialized instructions for specific tasks.
 Use the read tool to load a skill's file when the task matches its description.
 Resolve relative paths against the skill's directory (parent of SKILL.md). Use absolute paths in tool calls.
@@ -214,8 +240,10 @@ Resolve relative paths against the skill's directory (parent of SKILL.md). Use a
 ${skills.join('\n')}
 </available_skills>
 </skills>`;
-        } catch {
-            return '';
-        }
     }
+}
+
+// Renders a filesystem path for prompts, where forward slashes read better than Windows separators.
+function toDisplayPath(filePath: string): string {
+    return filePath.replaceAll('\\', '/');
 }

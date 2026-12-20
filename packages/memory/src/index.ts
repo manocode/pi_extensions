@@ -1,11 +1,25 @@
 import * as path from 'node:path';
 import { defineTool, type ExtensionAPI } from '@earendil-works/pi-coding-agent';
+import { type ExtensionLayout, loadExtensionLayout } from '@pi-extensions/settings';
 import { type Static, Type } from 'typebox';
 import { MemoryService } from './application/services/memory.service.js';
+import type { MemoryRepository } from './domain/repositories/memory-repository.js';
 import { FileSystemMemoryRepository } from './infrastructure/persistence/fs-memory-repository.js';
+import { LayeredMemoryRepository } from './infrastructure/persistence/layered-memory-repository.js';
 
 export interface MemoryExtensionOptions {
+    /** Single scope directory that holds `memory/<type>/`. Defaults to the resolved layout. */
     rootDir?: string;
+    /** Pre-resolved storage layout. Defaults to reading `.pi/settings.json`. */
+    layout?: ExtensionLayout;
+}
+
+/** Storage scopes for memory tools, ordered by read precedence. */
+export interface MemoryStorageOptions {
+    /** Scope directories that hold `memory/<type>/`, highest precedence first. */
+    readonly readBaseDirs: readonly string[];
+    /** Scope directory new memories are written to. */
+    readonly writeBaseDir: string;
 }
 
 const memoryType = Type.Union([Type.Literal('semantic'), Type.Literal('episodic')]);
@@ -39,10 +53,10 @@ type ListMemoriesParams = Static<typeof listMemoriesParameters>;
 type DeleteMemoryParams = Static<typeof deleteMemoryParameters>;
 
 /**
- * Creates memory tools for a specific root directory.
+ * Creates memory tools for one scope directory or for a layered set of scopes.
  */
-export function createMemoryTools(rootDir: string) {
-    const repository = new FileSystemMemoryRepository(rootDir);
+export function createMemoryTools(target: string | MemoryStorageOptions) {
+    const repository = createRepository(target);
     const memoryService = new MemoryService(repository);
 
     return [
@@ -106,12 +120,39 @@ export function createMemoryTools(rootDir: string) {
  * semantic (factual) and episodic (experience-based) memories.
  */
 export default function (pi: ExtensionAPI, options: MemoryExtensionOptions = {}) {
-    const rootDir = options.rootDir || path.join(process.cwd(), '.pi');
-    const tools = createMemoryTools(rootDir);
+    const tools = createMemoryTools(resolveStorage(options));
 
     for (const tool of tools) {
         pi.registerTool(tool);
     }
 }
 
-export { FileSystemMemoryRepository, MemoryService };
+// Resolves the storage scopes from explicit options or from the project's piExtensions setting.
+function resolveStorage(options: MemoryExtensionOptions): string | MemoryStorageOptions {
+    if (options.rootDir) return options.rootDir;
+
+    const layout = options.layout ?? loadExtensionLayout();
+    return { readBaseDirs: layout.baseDirs, writeBaseDir: layout.writeBaseDir };
+}
+
+// Builds a repository over one scope, or over several scopes with a single write target.
+function createRepository(target: string | MemoryStorageOptions): MemoryRepository {
+    if (typeof target === 'string') {
+        return new FileSystemMemoryRepository(target);
+    }
+
+    const writeLayer = new FileSystemMemoryRepository(target.writeBaseDir);
+    // The write scope is searched first so a freshly saved entry is never shadowed by a lower layer.
+    const layers: FileSystemMemoryRepository[] = [writeLayer];
+    const seen = new Set([path.resolve(target.writeBaseDir)]);
+    for (const baseDir of target.readBaseDirs) {
+        const resolved = path.resolve(baseDir);
+        if (seen.has(resolved)) continue;
+        seen.add(resolved);
+        layers.push(new FileSystemMemoryRepository(baseDir));
+    }
+
+    return layers.length === 1 ? writeLayer : new LayeredMemoryRepository(layers, writeLayer);
+}
+
+export { FileSystemMemoryRepository, LayeredMemoryRepository, MemoryService };

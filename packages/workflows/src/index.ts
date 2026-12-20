@@ -1,8 +1,8 @@
 import fs from 'node:fs/promises';
-import path from 'node:path';
 import { defineTool, type ExtensionAPI } from '@earendil-works/pi-coding-agent';
 import { findProjectRoot } from '@pi-extensions/agents';
 import { DefaultTelemetryClient } from '@pi-extensions/observability';
+import { loadExtensionLayout } from '@pi-extensions/settings';
 import { Type } from 'typebox';
 import { WorkflowEngine } from './application/workflow-engine.js';
 import { WorkflowTester } from './application/workflow-tester.js';
@@ -33,14 +33,21 @@ function renderProgressBar(progress: WorkflowTUIState): string[] {
 export default async function (pi: ExtensionAPI) {
     // Resolve the project root to ensure commands are registered regardless of current working directory.
     const root = findProjectRoot(process.cwd()) || process.cwd();
-    const workflowsDir = path.join(root, '.pi', 'workflows');
+    const layout = loadExtensionLayout({ cwd: root });
 
-    let initialWorkflows: string[] = [];
-    try {
-        const entries = await fs.readdir(workflowsDir, { withFileTypes: true });
-        initialWorkflows = entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name);
-    } catch {
-        // Workflows directory might not exist yet
+    const initialWorkflows: string[] = [];
+    const discovered = new Set<string>();
+    for (const workflowsDir of layout.dirs('workflows')) {
+        try {
+            const entries = await fs.readdir(workflowsDir, { withFileTypes: true });
+            for (const entry of entries) {
+                if (!entry.isDirectory() || discovered.has(entry.name)) continue;
+                discovered.add(entry.name);
+                initialWorkflows.push(entry.name);
+            }
+        } catch {
+            // This scope has no workflows directory
+        }
     }
 
     // 1. Register specific /workflow:name commands based on initial discovery
@@ -53,7 +60,7 @@ export default async function (pi: ExtensionAPI) {
                     return;
                 }
 
-                const engine = new WorkflowEngine(ctx, new DefaultTelemetryClient());
+                const engine = new WorkflowEngine({ cwd: ctx.cwd, layout }, new DefaultTelemetryClient());
                 try {
                     const result = await engine.execute(
                         name,
@@ -102,13 +109,13 @@ export default async function (pi: ExtensionAPI) {
             name: 'workflow_run',
             label: 'Run Workflow',
             description:
-                'Run a predefined workflow by name. Workflows are stored in .pi/workflows/{workflow-name}/WORKFLOW.yaml',
+                'Run a predefined workflow by name. Workflows live in .pi/workflows/{workflow-name}/WORKFLOW.yaml or, with piExtensions.location set to Global, in ~/.pi/extensions/workflows/{workflow-name}/WORKFLOW.yaml',
             parameters: Type.Object({
                 workflowName: Type.String({ description: 'The name of the workflow to run' }),
                 input: Type.String({ description: 'The input parameters for the workflow' }),
             }),
             async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
-                const engine = new WorkflowEngine(ctx, new DefaultTelemetryClient());
+                const engine = new WorkflowEngine({ cwd: ctx.cwd, layout }, new DefaultTelemetryClient());
                 try {
                     const result = await engine.execute(
                         params.workflowName,

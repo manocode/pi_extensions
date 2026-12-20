@@ -6,7 +6,8 @@ import { GraphLoader } from '../src/application/graph-loader.js';
 
 describe('GraphLoader', () => {
     const testRootDir = path.join(process.cwd(), 'tests', 'fixtures');
-    const loader = new GraphLoader(testRootDir);
+    const graphsDir = path.join(testRootDir, '.pi', 'graphs');
+    const loader = new GraphLoader([graphsDir]);
 
     beforeEach(() => {
         fs.mkdirSync(testRootDir, { recursive: true });
@@ -17,7 +18,7 @@ describe('GraphLoader', () => {
     });
 
     function writeGraph(graphName: string, definition: unknown): void {
-        const graphDir = path.join(testRootDir, '.pi', 'graphs', graphName);
+        const graphDir = path.join(graphsDir, graphName);
         fs.mkdirSync(graphDir, { recursive: true });
         fs.writeFileSync(path.join(graphDir, 'GRAPH.yaml'), yaml.dump(definition));
     }
@@ -108,5 +109,39 @@ describe('GraphLoader', () => {
 
     it.each(['..', '../etc', 'a/b', 'a\\b', '.hidden', ''])('rejects unsafe graph name %j', async (name) => {
         await expect(loader.loadGraph(name)).rejects.toThrow('Invalid graph name');
+    });
+
+    it('searches later graph directories and lets the first one win', async () => {
+        const globalGraphs = path.join(testRootDir, 'global-graphs');
+        const layered = new GraphLoader([graphsDir, globalGraphs]);
+        const write = (dir: string, message: string) => {
+            const dirPath = path.join(dir, 'shared');
+            fs.mkdirSync(dirPath, { recursive: true });
+            fs.writeFileSync(
+                path.join(dirPath, 'GRAPH.yaml'),
+                yaml.dump({
+                    name: 'Shared',
+                    initialNode: 'start',
+                    nodes: [{ id: 'start', type: 'output', config: { output: { message } } }],
+                    edges: [],
+                }),
+            );
+        };
+
+        write(globalGraphs, 'from global');
+        await expect(layered.loadGraph('shared')).resolves.toMatchObject({ name: 'Shared' });
+
+        write(graphsDir, 'from project');
+        const graph = await layered.loadGraph('shared');
+        expect(graph.nodes[0].config?.output?.message).toBe('from project');
+    });
+
+    it('names every searched directory when a graph is missing', async () => {
+        const globalGraphs = path.join(testRootDir, 'global-graphs');
+        const layered = new GraphLoader([graphsDir, globalGraphs]);
+
+        await expect(layered.loadGraph('missing')).rejects.toThrow(
+            `Graph definition 'missing' not found. Searched: ${graphsDir}, ${globalGraphs}.`,
+        );
     });
 });

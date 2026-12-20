@@ -36,7 +36,7 @@ npx vitest run packages/graphs
 3. **Every node id and edge endpoint is validated.** Duplicate ids, unknown node references, and unknown node types are rejected at load, so `GraphEngine` may assume a well-formed graph. New validation belongs in the loader, not the engine.
 4. **Ambiguous branching is an error.** More than one unconditional outgoing edge throws with instructions to add `conditionValue`. A conditioned node with no matching edge and no unconditional fallback also throws. Both messages are asserted in tests.
 5. **Edge matching uses strict equality against `conditionValue`.** `boolean`, `string`, and `number` are supported. Do not coerce `'true'` to `true` — YAML already gives you a boolean.
-6. **Names are validated before the filesystem.** `assertResourceName(graphName, 'graph')` then `resolveWithin(rootDir, '.pi', 'graphs', graphName, 'GRAPH.yaml')`.
+6. **Names are validated before the filesystem.** `assertResourceName(graphName, 'graph')` then `resolveWithin(graphDir, graphName, 'GRAPH.yaml')` for each `GraphLoader` directory, highest precedence first. The constructor takes the graph directories themselves (`layout.dirs('graphs')`), not a project root.
 7. **The shared `AgentService` is disposed on `session_shutdown`.** The extension creates one service per session; leaking it leaks session slots and prune timers.
 
 ## Expression evaluation — read before touching
@@ -54,7 +54,7 @@ npx vitest run packages/graphs
 ## Gotchas
 
 - **`GraphLoader` is synchronous** (`existsSync`, `readFileSync`) while `WorkflowEngine.loadWorkflow` is async. Mixed style is pre-existing; if you convert one, convert both, because `GraphEngine.execute` is already async and the change is otherwise invisible.
-- **Command registration is a load-time snapshot** of `.pi/graphs` directory names. `graph_run` loads by name on every call, so it is unaffected.
+- **Command registration is a load-time snapshot** of every layout graph directory's names. `graph_run` loads by name on every call, so it is unaffected.
 - **`graph_run` swallows errors into tool content** (`Error: <message>` with empty `details`) rather than throwing. `/graph:<name>` reports through `ui.notify(..., 'error')`. Keep both paths returning something readable — these are the only user-facing error surfaces.
 - **The `workflow` node type delegates to `WorkflowEngine`**, so a broken workflow surfaces as a graph execution error with the workflow's message. Do not wrap it in a second error layer.
 - **`index.ts` re-exports domain types** (`export * from './domain/types.js'`), unlike `@pi-extensions/workflows`. That is the established surface; keep it.

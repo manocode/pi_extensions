@@ -1,5 +1,4 @@
-import { existsSync } from 'node:fs';
-import { dirname, join, resolve, sep } from 'node:path';
+import { resolve, sep } from 'node:path';
 
 const RESOURCE_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 
@@ -22,21 +21,4 @@ export function resolveWithin(rootDir: string, ...segments: string[]): string {
         throw new Error(`Resolved path escapes root directory: ${target}`);
     }
     return target;
-}
-
-// Finds the project root by searching upwards for the .pi directory.
-export function findProjectRoot(startDir: string): string | null {
-    let currentDir = startDir;
-    while (true) {
-        if (existsSync(join(currentDir, '.pi'))) {
-            return currentDir;
-        }
-        const parentDir = dirname(currentDir);
-        if (parentDir === currentDir) {
-            // Reached the filesystem root
-            break;
-        }
-        currentDir = parentDir;
-    }
-    return null;
 }

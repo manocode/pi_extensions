@@ -38,7 +38,7 @@ npx vitest run packages/workflows
 4. **A run must always dispose its `AgentService`.** Every path through `execute` and `executeDynamic` creates a service in `try` and disposes it in `finally`. Leaked services leak prune timers and session slots.
 5. **`onProgress` state is the TUI contract.** Every step transition (`Pending` → `Running` → `Completed`/`Failed`) writes to `WorkflowTUIState` and calls `onProgress`. The progress widget in `src/index.ts` derives its bar from it, and failures render as `Failed` before the error propagates.
 6. **The progress widget is always cleared.** Both the success and the error branch of `/workflow:<name>` and `workflow_run` call `ctx.ui.setWidget('workflow-progress', undefined)`. A missed clear leaves a stale bar on screen.
-7. **Names are validated before touching the filesystem.** `assertResourceName(name, 'workflow')` then `resolveWithin(cwd, '.pi', 'workflows', name, 'WORKFLOW.yaml')`.
+7. **Names are validated before touching the filesystem.** `assertResourceName(name, 'workflow')` then `resolveWithin(workflowsDir, name, 'WORKFLOW.yaml')` for each directory of the layout, highest precedence first. A missing workflow throws with every searched directory — do not swallow it into a generic ENOENT.
 
 ## Rules
 
@@ -50,7 +50,7 @@ npx vitest run packages/workflows
 
 ## Gotchas
 
-- **Command registration is a snapshot.** `src/index.ts` reads `.pi/workflows` once at load. Adding a workflow mid-session registers nothing until restart; `workflow_run` still works. Do not "fix" this with a watcher without discussing it — reload semantics during a session are unresolved.
+- **Command registration is a snapshot.** `src/index.ts` reads every `layout.dirs('workflows')` once at load and dedupes by name. Adding a workflow mid-session registers nothing until restart; `workflow_run` still works. Do not "fix" this with a watcher without discussing it — reload semantics during a session are unresolved.
 - **`ctx.ui.setWidget` and `pi.sendMessage` are the host contract.** Both are exercised only through manual smoke tests; there is no unit coverage. Change them carefully.
 - **Error messages are surfaced verbatim** to the user via `notify` / tool content. Keep them actionable and do not include raw input text.
 

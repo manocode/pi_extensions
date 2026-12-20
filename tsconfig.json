@@ -2,6 +2,7 @@
   "files": [],
   "references": [
     { "path": "./packages/observability" },
+    { "path": "./packages/settings" },
     { "path": "./packages/tools" },
     { "path": "./packages/connectors" },
     { "path": "./packages/identity" },

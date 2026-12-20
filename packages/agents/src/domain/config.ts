@@ -1,6 +1,7 @@
 import type { Api, Model } from '@earendil-works/pi-ai/compat';
 import type { IdentityManager } from '@pi-extensions/identity';
 import type { TelemetryClient } from '@pi-extensions/observability';
+import type { ExtensionLayout } from '@pi-extensions/settings';
 import type { ToolRegistry } from '@pi-extensions/tools';
 
 /**
@@ -53,6 +54,10 @@ export interface AgentServiceContext {
     sessionTtl?: number;
     pruneInterval?: number;
     executionTimeoutMs?: number;
+    /**
+     * Resolved storage layout. Defaults to reading `.pi/settings.json` for the project that owns `cwd`.
+     */
+    layout?: ExtensionLayout;
 }
 
 /**

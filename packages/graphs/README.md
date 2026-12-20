@@ -135,12 +135,14 @@ import { GraphEngine, GraphLoader } from '@pi-extensions/graphs';
 import { DefaultTelemetryClient } from '@pi-extensions/observability';
 import { TemplatePlanner } from '@pi-extensions/planning';
 import { createAgentService } from '@pi-extensions/agents';
+import { loadExtensionLayout } from '@pi-extensions/settings';
 import { WorkflowEngine } from '@pi-extensions/workflows';
 
 const root = process.cwd();
-const agents = createAgentService({ cwd: root });
+const layout = loadExtensionLayout({ cwd: root });
+const agents = createAgentService({ cwd: root, layout });
 const engine = new GraphEngine(
-    new GraphLoader(root),
+    new GraphLoader(layout.dirs('graphs')),
     agents,
     new WorkflowEngine({ cwd: root }, new DefaultTelemetryClient(), new TemplatePlanner()),
 );
@@ -171,7 +173,7 @@ npx vitest run packages/graphs
 - Graph discovery for commands is a snapshot at load time.
 - Condition expressions cannot combine clauses, and the substring fallback can match unintentionally.
 - Cycles are bounded by the iteration cap, not detected statically.
-- `GraphLoader` is synchronous (`readFileSync`/`existsSync`), unlike the async workflow loader.
+- `GraphLoader` is synchronous (`readFileSync`/`existsSync`), unlike the async workflow loader. It takes the list of graph directories itself — `layout.dirs('graphs')` — and returns the first match, so the caller decides precedence.
 
 ## License
 
