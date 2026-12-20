@@ -1,5 +1,7 @@
 # Implementation Plan: Refactoring `packages/subagents` to Layered Architecture
 
+> **Status:** Complete. Kept for historical context. Current commands and package names are documented in the root `README.md`.
+
 This plan outlines the steps to move "flat files" in `packages/subagents/src` into the established layered architecture (Application and Infrastructure).
 
 ## Goals
@@ -10,23 +12,23 @@ This plan outlines the steps to move "flat files" in `packages/subagents/src` in
 ## Task Checklist
 
 ### Phase 1: File Migration
-- [ ] Move `src/handlers.ts` $\rightarrow$ `src/application/sub-agent-handlers.ts`
-- [ ] Move `src/commands.ts` $\rightarrow$ `src/application/sub-agent-commands.ts`
-- [ ] Move `src/tools.ts` $\rightarrow$ `src/application/sub-agent-tools.ts`
-- [ ] Move `src/subagent.ts` $\rightarrow$ `src/infrastructure/sub-agent-factory.ts`
-- [ ] Move `src/message-renderer.ts` $\rightarrow$ `src/infrastructure/sub-agent-message-renderer.ts`
+- [x] Move `src/handlers.ts` $\rightarrow$ `src/application/sub-agent-handlers.ts`
+- [x] Move `src/commands.ts` $\rightarrow$ `src/application/sub-agent-commands.ts`
+- [x] Move `src/tools.ts` $\rightarrow$ `src/application/sub-agent-tools.ts`
+- [x] Move `src/subagent.ts` $\rightarrow$ `src/infrastructure/sub-agent-factory.ts`
+- [x] Move `src/message-renderer.ts` $\rightarrow$ `src/infrastructure/sub-agent-message-renderer.ts`
 
 ### Phase 2: Import Fixes
-- [ ] Update internal imports in `src/application/sub-agent-handlers.ts`
-- [ ] Update internal imports in `src/application/sub-agent-commands.ts`
-- [ ] Update internal imports in `src/application/sub-agent-tools.ts`
-- [ ] Update internal imports in `src/infrastructure/sub-agent-factory.ts`
-- [ ] Update internal imports in `src/infrastructure/sub-agent-message-renderer.ts`
-- [ ] Update imports in `src/index.ts` to point to the new layered paths.
+- [x] Update internal imports in `src/application/sub-agent-handlers.ts`
+- [x] Update internal imports in `src/application/sub-agent-commands.ts`
+- [x] Update internal imports in `src/application/sub-agent-tools.ts`
+- [x] Update internal imports in `src/infrastructure/sub-agent-factory.ts`
+- [x] Update internal imports in `src/infrastructure/sub-agent-message-renderer.ts`
+- [x] Update imports in `src/index.ts` to point to the new layered paths.
 
 ### Phase 3: Verification
-- [ ] Run `npm run build -w @earendil-works/pi-subagents` to verify type safety and build.
-- [ ] Run existing tests in `packages/subagents/tests/smoketests` to ensure no regressions.
+- [x] Run `npm run build -w @pi-extensions/subagents` to verify type safety and build.
+- [x] Run the package tests to ensure no regressions.
 
 ## Mapping & Expected Outcomes
 

@@ -5,11 +5,23 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "scripts": {
-    "build": "tsc",
+    "build": "tsc -b",
     "test": "vitest run tests"
   },
   "dependencies": {},
-  "devDependencies": {
-    "typescript": "^5.0.0"
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/manocode/pi_extensions.git",
+    "directory": "packages/evaluation"
   }
 }

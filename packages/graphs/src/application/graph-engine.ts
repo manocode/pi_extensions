@@ -1,129 +1,185 @@
-import { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { GraphDefinition, GraphContext, NodeId } from '../domain/types.js';
-import { GraphLoader } from './graph-loader.js';
-import { SubAgentService } from '../../subagents/src/application/sub-agent-service.js';
-import { WorkflowEngine } from '../../workflows/src/application/workflow-engine.js';
+import type { SubAgentService } from '@pi-extensions/subagents';
+import type { WorkflowEngine } from '@pi-extensions/workflows';
+import type {
+    GraphContext,
+    GraphDefinition,
+    GraphExecutionResult,
+    GraphNode,
+    GraphUi,
+    NodeId,
+} from '../domain/types.js';
+import type { GraphLoader } from './graph-loader.js';
 
 /**
  * Orchestrates the execution of a graph definition, traversing nodes and evaluating edges.
  */
 export class GraphEngine {
-  private readonly MAX_ITERATIONS = 50;
+    private readonly MAX_ITERATIONS = 50;
 
-  constructor(
-    private pi: ExtensionAPI,
-    private loader: GraphLoader,
-    private subAgentService: SubAgentService,
-    private workflowEngine: WorkflowEngine
-  ) {}
+    constructor(
+        private readonly loader: GraphLoader,
+        private readonly subAgentService: SubAgentService,
+        private readonly workflowEngine: WorkflowEngine,
+    ) {}
 
-  /**
-   * Executes a graph by name with the given input.
-   */
-  async execute(graphName: string, input: string): Promise<any> {
-    const graph = await this.loader.loadGraph(graphName);
-    
-    const context: GraphContext = {
-      input,
-      outputs: {},
-      iterationCount: 0,
-      currentNodeId: graph.initialNode,
-    };
+    /**
+     * Executes a graph by name with the given input and returns the terminal output plus all node outputs.
+     */
+    async execute(graphName: string, input: string, ui?: GraphUi): Promise<GraphExecutionResult> {
+        const graph = await this.loader.loadGraph(graphName);
 
-    while (context.currentNodeId) {
-      context.iterationCount++;
-      if (context.iterationCount > this.MAX_ITERATIONS) {
-        throw new Error(`Maximum iterations reached (${this.MAX_ITERATIONS}). Possible infinite loop in graph: ${graphName}`);
-      }
+        const context: GraphContext = {
+            input,
+            outputs: {},
+            iterationCount: 0,
+            currentNodeId: graph.initialNode,
+        };
 
-      const node = graph.nodes.find(n => n.id === context.currentNodeId);
-      if (!node) {
-        throw new Error(`Node ${context.currentNodeId} not found in graph ${graphName}`);
-      }
+        let terminalResult: string | null = null;
 
-      // Notify UI about current node execution
-      await this.pi.ui.notify(`Executing node: ${node.id} (${node.type})`);
+        while (context.currentNodeId !== null) {
+            context.iterationCount++;
+            if (context.iterationCount > this.MAX_ITERATIONS) {
+                throw new Error(
+                    `Maximum iterations reached (${this.MAX_ITERATIONS}). Possible infinite loop in graph: ${graphName}`,
+                );
+            }
 
-      const result = await this.executeNode(node, context);
-      
-      // Store output if not a condition node
-      if (node.type !== 'condition') {
-        context.outputs[node.id] = result;
-      }
+            const node = graph.nodes.find((candidate) => candidate.id === context.currentNodeId);
+            if (!node) {
+                throw new Error(`Node '${context.currentNodeId}' not found in graph '${graphName}'.`);
+            }
 
-      // Determine next node
-      context.currentNodeId = this.evaluateNextNode(node, result, graph, context);
+            await this.notify(ui, `Executing node: ${node.id} (${node.type})`);
+            const nodeResult = await this.executeNode(node, context, ui);
+            context.outputs[node.id] = nodeResult;
+
+            if (node.type === 'output') {
+                terminalResult = String(nodeResult);
+            }
+
+            context.currentNodeId = this.evaluateNextNode(node, nodeResult, graph);
+        }
+
+        return { result: terminalResult, outputs: context.outputs };
     }
 
-    return context.outputs;
-  }
-
-  private async executeNode(node: any, context: GraphContext): Promise<any> {
-    switch (node.type) {
-      case 'subagent':
-        return this.executeSubAgentNode(node, context);
-      case 'workflow':
-        return this.executeWorkflowNode(node, context);
-      case 'condition':
-        return this.executeConditionNode(node, context);
-      case 'output':
-        return this.executeOutputNode(node, context);
-      default:
-        throw new Error(`Unknown node type: ${node.type}`);
-    }
-  }
-
-  private async executeSubAgentNode(node: any, context: GraphContext): Promise<any> {
-    const { agentName, prompt } = node.config.subagent;
-    const agent = await this.subAgentService.getSubAgent(agentName);
-    if (!agent) {
-      throw new Error(`Sub-agent ${agentName} not found.`);
-    }
-    
-    const promptText = prompt.replace(/{{input}}/g, context.input);
-    return this.subAgentService.executeSubAgent(agent, promptText);
-  }
-
-  private async executeWorkflowNode(node: any, context: GraphContext): Promise<any> {
-    const { workflowName, input } = node.config.workflow;
-    const inputText = input.replace(/{{input}}/g, context.input);
-    return this.workflowEngine.execute(workflowName, inputText, (msg) => {
-      this.pi.ui.notify(`[Workflow ${workflowName}] ${msg}`);
-    });
-  }
-
-  private async executeConditionNode(node: any, context: GraphContext): Promise<boolean> {
-    const { expression } = node.config.condition;
-    return this.evaluateExpression(expression, context);
-  }
-
-  private async executeOutputNode(node: any, context: GraphContext): Promise<any> {
-    const { message } = node.config.output;
-    await this.pi.ui.notify(message.replace(/{{input}}/g, context.input));
-    return null; // Signal termination
-  }
-
-  private evaluateNextNode(node: any, nodeResult: any, graph: GraphDefinition, context: GraphContext): NodeId | null {
-    if (node.type === 'output') {
-      return null;
+    private async executeNode(node: GraphNode, context: GraphContext, ui?: GraphUi): Promise<unknown> {
+        switch (node.type) {
+            case 'subagent':
+                return this.executeSubAgentNode(node, context);
+            case 'workflow':
+                return this.executeWorkflowNode(node, context, ui);
+            case 'condition':
+                return this.executeConditionNode(node, context);
+            case 'output':
+                return this.executeOutputNode(node, context, ui);
+        }
     }
 
-    const edges = graph.edges.filter(e => e.from === node.id);
-    
-    if (node.type === 'condition') {
-      const nextEdge = edges.find(e => e.conditionValue === nodeResult);
-      return nextEdge ? nextEdge.to : null;
+    private async executeSubAgentNode(
+        node: Extract<GraphNode, { type: 'subagent' }>,
+        context: GraphContext,
+    ): Promise<string> {
+        const { agentName, prompt } = node.config.subagent;
+        return this.subAgentService.callSubAgent(agentName, this.interpolate(prompt, context));
     }
 
-    return edges.length > 0 ? edges[0].to : null;
-  }
+    private async executeWorkflowNode(
+        node: Extract<GraphNode, { type: 'workflow' }>,
+        context: GraphContext,
+        ui?: GraphUi,
+    ): Promise<string> {
+        const { workflowName, input } = node.config.workflow;
+        return this.workflowEngine.execute(workflowName, this.interpolate(input, context), (message) =>
+            this.notify(ui, `[Workflow ${workflowName}] ${message}`),
+        );
+    }
 
-  private evaluateExpression(expression: string, context: GraphContext): boolean {
-    if (expression === 'true') return true;
-    if (expression === 'false') return false;
-    
-    return Object.values(context.outputs).some(val => 
-      typeof val === 'string' && val.includes(expression)
-    );
-  }
+    private async executeConditionNode(
+        node: Extract<GraphNode, { type: 'condition' }>,
+        context: GraphContext,
+    ): Promise<boolean> {
+        return this.evaluateExpression(node.config.condition.expression, context);
+    }
+
+    private async executeOutputNode(
+        node: Extract<GraphNode, { type: 'output' }>,
+        context: GraphContext,
+        ui?: GraphUi,
+    ): Promise<string> {
+        const message = this.interpolate(node.config.output.message, context);
+        await this.notify(ui, message);
+        return message;
+    }
+
+    private evaluateNextNode(node: GraphNode, nodeResult: unknown, graph: GraphDefinition): NodeId | null {
+        if (node.type === 'output') {
+            return null;
+        }
+
+        const edges = graph.edges.filter((edge) => edge.from === node.id);
+        if (edges.length === 0) {
+            return null;
+        }
+
+        const conditionedEdges = edges.filter((edge) => edge.conditionValue !== undefined);
+        if (conditionedEdges.length > 0) {
+            const matchingEdge = conditionedEdges.find((edge) => edge.conditionValue === nodeResult);
+            if (matchingEdge) {
+                return matchingEdge.to;
+            }
+
+            const defaultEdge = edges.find((edge) => edge.conditionValue === undefined);
+            if (defaultEdge) {
+                return defaultEdge.to;
+            }
+
+            throw new Error(
+                `No edge from node '${node.id}' matches result '${String(nodeResult)}' and no default edge exists.`,
+            );
+        }
+
+        if (edges.length > 1) {
+            throw new Error(
+                `Node '${node.id}' has ${edges.length} unconditional outgoing edges. Add conditionValue to disambiguate.`,
+            );
+        }
+
+        return edges[0].to;
+    }
+
+    private evaluateExpression(expression: string, context: GraphContext): boolean {
+        const trimmed = expression.trim();
+        if (trimmed === 'true') return true;
+        if (trimmed === 'false') return false;
+
+        // Safe, limited comparison form: "nodeId == value" or "nodeId != value".
+        const comparison = trimmed.match(/^([A-Za-z0-9_-]+)\s*(==|!=)\s*(?:"([^"]*)"|'([^']*)'|([^\s]+))$/);
+        if (comparison) {
+            const [, nodeId, operator, doubleQuoted, singleQuoted, bare] = comparison;
+            const expected = doubleQuoted ?? singleQuoted ?? bare;
+            const actual = context.outputs[nodeId];
+            const equal = String(actual) === expected;
+            return operator === '==' ? equal : !equal;
+        }
+
+        // Backward-compatible substring check against previous string outputs.
+        return Object.values(context.outputs).some((value) => typeof value === 'string' && value.includes(trimmed));
+    }
+
+    private interpolate(template: string, context: GraphContext): string {
+        return template
+            .replace(/{{\s*input\s*}}/g, context.input)
+            .replace(/{{\s*outputs\.([A-Za-z0-9_-]+)\s*}}/g, (_match, nodeId: string) => {
+                const value = context.outputs[nodeId];
+                return value === undefined ? '' : String(value);
+            });
+    }
+
+    private async notify(ui: GraphUi | undefined, message: string): Promise<void> {
+        if (ui) {
+            await ui.notify(message, 'info');
+        }
+    }
 }

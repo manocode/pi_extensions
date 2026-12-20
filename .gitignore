@@ -5,6 +5,15 @@ node_modules/
 
 # TypeScript
 *.tsbuildinfo
+# Accidental output from running tsc without a project
+packages/*/src/**/*.js
+packages/*/src/**/*.js.map
+packages/*/src/**/*.d.ts
+packages/*/src/**/*.d.ts.map
+/vitest.config.js
+/vitest.config.js.map
+/vitest.config.d.ts
+/vitest.config.d.ts.map
 # If build output is typically in 'dist', 'out', or 'lib'
 dist/
 out/
@@ -67,13 +76,8 @@ cypress/videos/
 .terraform/
 
 # Pi
-.pi/memory/*
-.pi/extensions/*
-.pi/skills/*
-!.pi/skills/skill-creator/
-.pi/subagents/*
-.pi/workflows/*
-.pi/settings.json
+.pi/*
+!.pi/settings.json
 
 
 # Smoke-Test

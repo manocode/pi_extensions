@@ -1,48 +1,56 @@
-import { FileSubAgentRepository } from "./file-sub-agent-repo.js";
-import { PiSubAgentExecutor } from "./pi-sub-agent-executor.js";
-import { SubAgentService } from "../application/sub-agent-service.js";
-import { findProjectRoot } from "../utils.js";
-import { join } from "node:path";
-import { SubAgentServiceConfig, SubAgentServiceContext, DEFAULT_SUB_AGENT_CONFIG } from "../domain/config.js";
-import { DefaultTelemetryClient } from "@pi-extensions/observability";
-import { DefaultToolRegistry } from "@pi-extensions/tools";
-import { DefaultIdentityManager } from "@pi-extensions/identity";
-
-const serviceCache = new WeakMap<SubAgentServiceContext, SubAgentService>();
+import { join } from 'node:path';
+import { DefaultIdentityManager } from '@pi-extensions/identity';
+import { DefaultTelemetryClient } from '@pi-extensions/observability';
+import { DefaultToolRegistry } from '@pi-extensions/tools';
+import { SubAgentService } from '../application/sub-agent-service.js';
+import { DEFAULT_SUB_AGENT_CONFIG, type SubAgentServiceConfig, type SubAgentServiceContext } from '../domain/config.js';
+import { findProjectRoot } from '../utils.js';
+import { FileSubAgentRepository } from './file-sub-agent-repo.js';
+import { PiSubAgentExecutor } from './pi-sub-agent-executor.js';
 
 // Initializes and configures a SubAgentService with the provided context.
 export function createSubAgentService(ctx: SubAgentServiceContext) {
-  // Resolve the model value: prefer ctx.model, then ctx.modelId, then default.
-  const modelValue = ctx.model || ctx.modelId || DEFAULT_SUB_AGENT_CONFIG.model;
+    const cwd = ctx.cwd || process.cwd();
+    const projectRoot = findProjectRoot(cwd) || cwd;
+    const repo = new FileSubAgentRepository(join(projectRoot, '.pi', 'subagents'));
 
-  const config: SubAgentServiceConfig = {
-    cwd: ctx.cwd,
-    model: typeof modelValue === 'string' ? modelValue : (modelValue as { id: string })?.id,
-    modelId: ctx.modelId,
-    sessionTtl: ctx.sessionTtl,
-    pruneInterval: ctx.pruneInterval,
-  };
+    const telemetry = ctx.telemetry ?? new DefaultTelemetryClient();
+    const tools = ctx.tools ?? new DefaultToolRegistry();
+    const identity = ctx.identity ?? new DefaultIdentityManager();
+    const identityId = ctx.identityId ?? DEFAULT_SUB_AGENT_CONFIG.identityId;
 
-  const cwd = config.cwd || process.cwd();
-  const projectRoot = findProjectRoot(cwd) || cwd;
-  const repo = new FileSubAgentRepository(join(projectRoot, ".pi", "subagents"));
-  
-  const telemetry = new DefaultTelemetryClient();
-  const tools = new DefaultToolRegistry();
-  const identity = new DefaultIdentityManager();
-  
-  // Pass the model value and provider from context if available
-  const executor = new PiSubAgentExecutor(cwd, telemetry, tools, identity, modelValue as string | { id: string }, ctx.provider);
-  return new SubAgentService(repo, executor, telemetry, config);
-}
+    // Register the host identity explicitly so every sub-agent call has an authorization subject.
+    if (!identity.getIdentity(identityId)) {
+        identity.registerIdentity({
+            id: identityId,
+            name: identityId,
+            roles: ['user'],
+            attributes: {},
+        });
+    }
 
+    const resolveModel = ctx.modelRegistry
+        ? (modelId: string) =>
+              ctx.modelRegistry?.getAll().find((model) => model.id === modelId || model.name === modelId)
+        : undefined;
 
-// Retrieves an existing SubAgentService for the given context, or creates a new one.
-export function getOrCreateSubAgentService(ctx: SubAgentServiceContext): SubAgentService {
-  let service = serviceCache.get(ctx);
-  if (!service) {
-    service = createSubAgentService(ctx);
-    serviceCache.set(ctx, service);
-  }
-  return service;
+    const config: SubAgentServiceConfig = {
+        cwd,
+        sessionTtl: ctx.sessionTtl,
+        pruneInterval: ctx.pruneInterval,
+        executionTimeoutMs: ctx.executionTimeoutMs,
+        identityId,
+    };
+
+    const executor = new PiSubAgentExecutor(
+        cwd,
+        telemetry,
+        tools,
+        identity,
+        ctx.model,
+        resolveModel,
+        identityId,
+        config.executionTimeoutMs,
+    );
+    return new SubAgentService(repo, executor, telemetry, config);
 }

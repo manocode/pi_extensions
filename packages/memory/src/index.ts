@@ -1,11 +1,42 @@
-import { Type } from "typebox";
 import * as path from 'node:path';
+import { defineTool, type ExtensionAPI } from '@earendil-works/pi-coding-agent';
+import { type Static, Type } from 'typebox';
 import { MemoryService } from './application/services/memory.service.js';
 import { FileSystemMemoryRepository } from './infrastructure/persistence/fs-memory-repository.js';
 
 export interface MemoryExtensionOptions {
     rootDir?: string;
 }
+
+const memoryType = Type.Union([Type.Literal('semantic'), Type.Literal('episodic')]);
+
+const saveMemoryParameters = Type.Object({
+    type: memoryType,
+    dto: Type.Object({
+        name: Type.String({ description: 'Unique identifier for the memory' }),
+        description: Type.String({ description: 'High-level summary of the memory' }),
+        content: Type.String({ description: 'The full, detailed information to persist' }),
+    }),
+});
+
+const getMemoryParameters = Type.Object({
+    type: memoryType,
+    name: Type.String({ description: 'Unique name of the memory to retrieve' }),
+});
+
+const listMemoriesParameters = Type.Object({
+    type: memoryType,
+});
+
+const deleteMemoryParameters = Type.Object({
+    type: memoryType,
+    name: Type.String({ description: 'Unique name of the memory to remove' }),
+});
+
+type SaveMemoryParams = Static<typeof saveMemoryParameters>;
+type GetMemoryParams = Static<typeof getMemoryParameters>;
+type ListMemoriesParams = Static<typeof listMemoriesParameters>;
+type DeleteMemoryParams = Static<typeof deleteMemoryParameters>;
 
 /**
  * Creates memory tools for a specific root directory.
@@ -15,102 +46,58 @@ export function createMemoryTools(rootDir: string) {
     const memoryService = new MemoryService(repository);
 
     return [
-        {
-            name: "save_memory",
-            label: "Save Memory",
-            description: "Store or update long-term knowledge (semantic) or experiences (episodic).",
-            parameters: Type.Object({
-                type: Type.Union([Type.Literal('semantic'), Type.Literal('episodic')]),
-                dto: Type.Object({
-                    name: Type.String({ description: "Unique identifier for the memory" }),
-                    description: Type.String({ description: "High-level summary of the memory" }),
-                    content: Type.String({ description: "The full, detailed information to persist" }),
-                }),
-            }),
-            async execute(_, params: any) {
-                if (!params || !params.type || !params.dto) {
-                    return {
-                        content: [{ type: "text", text: "Missing required parameters: type and dto are required." }],
-                        details: {},
-                    };
-                }
+        defineTool({
+            name: 'save_memory',
+            label: 'Save Memory',
+            description: 'Store or update long-term knowledge (semantic) or experiences (episodic).',
+            parameters: saveMemoryParameters,
+            execute: async (_toolCallId, params: SaveMemoryParams) => {
                 const result = await memoryService.saveMemory(params.type, params.dto);
                 return {
-                    content: [{ type: "text", text: JSON.stringify(result) }],
+                    content: [{ type: 'text' as const, text: JSON.stringify(result) }],
                     details: {},
                 };
             },
-        },
-        {
-            name: "get_memory",
-            label: "Get Memory",
-            description: "Fetch a specific memory entry by name.",
-            parameters: Type.Object({
-                type: Type.Union([Type.Literal('semantic'), Type.Literal('episodic')]),
-                name: Type.String({ description: "Unique name of the memory to retrieve" }),
-            }),
-            async execute(_, params: any) {
-                if (!params || !params.type || !params.name) {
-                    return {
-                        content: [{ type: "text", text: "Missing required parameters: type and name are required." }],
-                        details: {},
-                    };
-                }
+        }),
+        defineTool({
+            name: 'get_memory',
+            label: 'Get Memory',
+            description: 'Fetch a specific memory entry by name.',
+            parameters: getMemoryParameters,
+            execute: async (_toolCallId, params: GetMemoryParams) => {
                 const memory = await memoryService.getMemory(params.type, params.name);
-                if (!memory)
-                    return {
-                        content: [{ type: "text", text: "Memory not found" }],
-                        details: {},
-                    };
                 return {
-                    content: [{ type: "text", text: JSON.stringify(memory) }],
+                    content: [{ type: 'text' as const, text: memory ? JSON.stringify(memory) : 'Memory not found' }],
                     details: {},
                 };
             },
-        },
-        {
-            name: "list_memories",
-            label: "List Memories",
-            description: "List all stored memories of a specific type.",
-            parameters: Type.Object({
-                type: Type.Union([Type.Literal('semantic'), Type.Literal('episodic')]),
-            }),
-            async execute(_, params: any) {
-                if (!params || !params.type) {
-                    return {
-                        content: [{ type: "text", text: "Missing required parameter: type is required." }],
-                        details: {},
-                    };
-                }
+        }),
+        defineTool({
+            name: 'list_memories',
+            label: 'List Memories',
+            description: 'List all stored memories of a specific type.',
+            parameters: listMemoriesParameters,
+            execute: async (_toolCallId, params: ListMemoriesParams) => {
                 const memories = await memoryService.listMemories(params.type);
                 return {
-                    content: [{ type: "text", text: JSON.stringify(memories) }],
+                    content: [{ type: 'text' as const, text: JSON.stringify(memories) }],
                     details: {},
                 };
             },
-        },
-        {
-            name: "delete_memory",
-            label: "Delete Memory",
-            description: "Remove a memory entry by name.",
-            parameters: Type.Object({
-                type: Type.Union([Type.Literal('semantic'), Type.Literal('episodic')]),
-                name: Type.String({ description: "Unique name of the memory to remove" }),
-            }),
-            async execute(_, params: any) {
-                if (!params || !params.type || !params.name) {
-                    return {
-                        content: [{ type: "text", text: "Missing required parameters: type and name are required." }],
-                        details: {},
-                    };
-                }
-                const result = await memoryService.deleteMemory(params.type, params.name);
+        }),
+        defineTool({
+            name: 'delete_memory',
+            label: 'Delete Memory',
+            description: 'Remove a memory entry by name.',
+            parameters: deleteMemoryParameters,
+            execute: async (_toolCallId, params: DeleteMemoryParams) => {
+                await memoryService.deleteMemory(params.type, params.name);
                 return {
-                    content: [{ type: "text", text: result === undefined ? "Memory deleted successfully" : JSON.stringify(result) }],
+                    content: [{ type: 'text' as const, text: 'Memory deleted successfully' }],
                     details: {},
                 };
             },
-        },
+        }),
     ];
 }
 
@@ -118,13 +105,13 @@ export function createMemoryTools(rootDir: string) {
  * Memory extension for Pi, providing tools for persisting and retrieving
  * semantic (factual) and episodic (experience-based) memories.
  */
-export default function (pi: any, options: MemoryExtensionOptions = {}) {
+export default function (pi: ExtensionAPI, options: MemoryExtensionOptions = {}) {
     const rootDir = options.rootDir || path.join(process.cwd(), '.pi');
     const tools = createMemoryTools(rootDir);
-    
+
     for (const tool of tools) {
         pi.registerTool(tool);
     }
 }
 
-export { MemoryService, FileSystemMemoryRepository };
+export { FileSystemMemoryRepository, MemoryService };

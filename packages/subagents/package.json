@@ -2,8 +2,8 @@
   "name": "@pi-extensions/subagents",
   "version": "0.1.0",
   "description": "Pi extension for managing and calling specialized sub-agents",
-  "main": "dist/index.js",
-  "types": "dist/index.d.ts",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "keywords": [
     "pi-package"
   ],
@@ -13,22 +13,38 @@
     ]
   },
   "scripts": {
-    "build": "tsc",
+    "build": "tsc -b",
     "test": "vitest run tests"
   },
   "dependencies": {
-    "@earendil-works/pi-coding-agent": "^1.7.0",
-    "@earendil-works/pi-tui": "^1.0.0",
-    "@pi-extensions/core": "*",
+    "@earendil-works/pi-ai": "^1.10.0",
+    "@earendil-works/pi-coding-agent": "^1.10.0",
+    "@earendil-works/pi-tui": "^1.10.0",
     "@pi-extensions/identity": "*",
     "@pi-extensions/memory": "*",
     "@pi-extensions/observability": "*",
     "@pi-extensions/planning": "*",
     "@pi-extensions/tools": "*",
-    "typebox": "^1.0.0"
+    "js-yaml": "^4.1.0",
+    "typebox": "^1.4.9"
   },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
   "devDependencies": {
-    "@types/node": "^22.0.0",
-    "typescript": "^5.0.0"
+    "@types/js-yaml": "^4.0.0"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/manocode/pi_extensions.git",
+    "directory": "packages/subagents"
   }
 }

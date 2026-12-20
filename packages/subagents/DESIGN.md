@@ -1,5 +1,7 @@
 # Technical Specification: Refactoring `packages/subagents` to Layered Architecture
 
+> **Status:** Implemented. See the root `README.md` and `docs/CODE_REVIEW_AND_REMEDIATION.md` for the current API and remaining work.
+
 ## 1. Overview
 The goal of this refactor is to eliminate "flat files" in the `packages/subagents/src` directory and relocate their logic into the existing layered architecture (Domain, Application, Infrastructure). This ensures consistency with other packages in the `pi-extensions` monorepo and improves the separation of concerns.
 
@@ -22,7 +24,7 @@ The Infrastructure layer will house concrete implementations and wiring logic.
 - **`sub-agent-factory.ts`** (formerly `subagent.ts`): 
     - Acts as the Composition Root for the sub-agent package.
     - Responsible for instantiating `FileSubAgentRepository` and `PiSubAgentExecutor` and wiring them into the `SubAgentService`.
-    - Provides `createSubAgentService` and `getOrCreateSubAgentService`.
+    - Provides `createSubAgentService`; callers own the service lifecycle and must call `dispose()`.
 - **`sub-agent-message-renderer.ts`** (formerly `message-renderer.ts`): 
     - Contains the TUI components and rendering logic for displaying sub-agent responses in the Pi interface.
 

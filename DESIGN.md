@@ -1,122 +1,156 @@
 # Design Specification: `graphs` Package
 
+> **Status:** Implemented. This document describes the schema and behavior currently enforced by `packages/graphs`. See `README.md` for setup and `docs/CODE_REVIEW_AND_REMEDIATION.md` for remaining work.
+
 ## 1. Overview
-The `graphs` package is a `pi-mono` extension that enables an agent to operate as a **Graph Engineer**. While the `workflows` package provides linear (or simple parallel) orchestration, the `graphs` package allows for the definition and execution of complex, non-linear task graphs.
 
-A graph consists of nodes (representing tasks) and edges (representing the flow of control). Nodes can be specialized sub-agents, existing workflows, or decision points that route execution based on the current state.
+The `graphs` package lets a project define a directed task graph in `.pi/graphs/{graph-name}/GRAPH.yaml`. Nodes can run a specialized sub-agent, invoke a workflow, evaluate a limited condition, or emit a terminal output.
 
-## 2. Proposed Changes
+Graphs are validated before execution. Traversal is explicit: a node runs, its result is stored in the context, and outgoing edges determine the next node.
 
-### 2.1 New Package: `packages/graphs`
-A new TypeScript package will be created with the following structure:
-- `src/domain/types.ts`: Definition of the graph schema and execution state.
-- `src/application/graph-engine.ts`: The orchestrator responsible for traversing the graph and executing nodes.
-- `src/index.ts`: Integration point for registering Pi commands and tools.
+## 2. Graph Definition
 
-### 2.2 Graph Definition (`GRAPH.yaml`)
-Graphs are stored in `.pi/graphs/{graph-name}/GRAPH.yaml`.
+Graphs live in `.pi/graphs/{graph-name}/GRAPH.yaml`. The graph name must match `^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`.
 
-**Schema Proposal:**
 ```yaml
-name: GraphName
-description: Description of the graph's purpose.
-initialNode: start-node
+name: "Test DAG"
+initialNode: "start"
 nodes:
-  node-id:
-    type: subagent | workflow | condition | output
-    agent: "agent-name" # Required for type: subagent
-    workflow: "workflow-name" # Required for type: workflow
-    prompt: "Prompt with {{templates}}"
-    condition: "expression" # Required for type: condition
+  - id: "start"
+    type: "subagent"
+    config:
+      subagent:
+        agentName: "coder"
+        prompt: "Analyze this input: {{input}}"
+  - id: "process"
+    type: "workflow"
+    config:
+      workflow:
+        workflowName: "idea-to-pr"
+        input: "Processed: {{input}}"
+  - id: "end"
+    type: "output"
+    config:
+      output:
+        message: "Finished for {{input}}"
 edges:
-  - from: node-a
-    to: node-b
-    condition: "expression" # Optional: edge is only followed if condition is true
+  - from: "start"
+    to: "process"
+  - from: "process"
+    to: "end"
 ```
 
-### 2.3 Core Components
+### 2.1 Node Types
 
-#### GraphEngine
-The `GraphEngine` manages the lifecycle of a graph execution:
-1. **Loading**: Parses the `GRAPH.yaml` file.
-2. **Context Management**: Maintains a `GraphContext` that stores the initial input and the outputs of every node executed.
-3. **Traversal**: 
-   - Starts at `initialNode`.
-   - Executes the current node based on its type.
-   - Evaluates outgoing edges to determine the next node.
-   - Supports cycle detection and a maximum iteration limit to prevent infinite loops.
-4. **Node Execution**:
-   - `subagent`: Delegates to `@pi-extensions/subagents`.
-   - `workflow`: Delegates to `@pi-extensions/workflows`.
-   - `condition`: Evaluates a boolean expression against the context.
-   - `output`: Returns the final result.
+| Type | Required `config` | Result stored in context |
+| :--- | :--- | :--- |
+| `subagent` | `subagent.agentName`, `subagent.prompt` | The sub-agent's final text. |
+| `workflow` | `workflow.workflowName`, `workflow.input` | The workflow's final text. |
+| `condition` | `condition.expression` | A boolean. |
+| `output` | `output.message` | The interpolated terminal message. |
 
-### 2.4 Integration with Pi
-- **Commands**: Registers `/graph:{name}` commands for every discovered graph in `.pi/graphs/`.
-- **Tools**: Registers a `graph_run` tool for agent-driven execution.
-- **UI**: Uses `ctx.ui` to provide real-time feedback on which node is currently executing.
+### 2.2 Edges
 
-## 3. API Contracts
+Edges are declared as an array:
 
-### 3.1 Domain Types
+```yaml
+edges:
+  - from: "check"
+    to: "end"
+    conditionValue: true
+  - from: "check"
+    to: "start"
+    conditionValue: false
+```
+
+`conditionValue` is matched against the source node's result using strict equality. For nodes with one unconditional edge, the edge is always followed. Multiple unconditional outgoing edges are rejected at runtime because the next node would be ambiguous. An output node always terminates the graph.
+
+### 2.3 Conditions
+
+Condition nodes support:
+
+- `true` / `false`
+- `nodeId == "value"` / `nodeId == 'value'` / `nodeId == value`
+- `nodeId != "value"` and the same variants
+- A backward-compatible substring search across existing string outputs
+
+There is no `eval`. New graphs should use the comparison form.
+
+### 2.4 Template Interpolation
+
+- `{{input}}` inserts the graph input.
+- `{{outputs.nodeId}}` inserts a previously stored node output.
+
+Missing output references interpolate to an empty string. Use conditions if a value must be present before continuing.
+
+## 3. Domain Types
+
 ```typescript
-export interface GraphDefinition {
-  name: string;
-  description: string;
-  initialNode: string;
-  nodes: Record<string, GraphNode>;
-  edges: GraphEdge[];
-}
+export type NodeId = string;
+export type ConditionValue = string | number | boolean;
 
-export interface GraphNode {
-  type: 'subagent' | 'workflow' | 'condition' | 'output';
-  agent?: string;
-  workflow?: string;
-  prompt?: string;
-  condition?: string;
-}
+export type GraphNode =
+  | { id: NodeId; type: "subagent"; config: { subagent: { agentName: string; prompt: string } } }
+  | { id: NodeId; type: "workflow"; config: { workflow: { workflowName: string; input: string } } }
+  | { id: NodeId; type: "condition"; config: { condition: { expression: string } } }
+  | { id: NodeId; type: "output"; config: { output: { message: string } } };
 
 export interface GraphEdge {
-  from: string;
-  to: string;
-  condition?: string;
+  from: NodeId;
+  to: NodeId;
+  label?: string;
+  conditionValue?: ConditionValue;
+}
+
+export interface GraphDefinition {
+  name: string;
+  initialNode: NodeId;
+  nodes: GraphNode[];
+  edges: GraphEdge[];
 }
 
 export interface GraphContext {
   input: string;
-  outputs: Record<string, any>;
+  outputs: Record<NodeId, unknown>;
   iterationCount: number;
+  currentNodeId: NodeId | null;
 }
 ```
 
-### 3.2 GraphEngine Interface
-```typescript
-export class GraphEngine {
-  constructor(private ctx: any, private telemetry: TelemetryClient);
+## 4. Validation Rules
 
-  async loadGraph(graphName: string): Promise<GraphDefinition>;
-  
-  async execute(
-    graphName: string, 
-    input: string, 
-    onUpdate?: (msg: string) => void,
-    onProgress?: (nodeId: string) => void
-  ): Promise<string>;
-}
-```
+`GraphLoader` rejects a graph when:
 
-## 4. Impact Analysis
+- The graph name is invalid or the YAML is not an object.
+- `name` is missing or empty.
+- `initialNode` is missing or does not reference a node.
+- `nodes` is empty or contains duplicate IDs.
+- A node has an unknown type or missing required `config`.
+- An edge references an unknown node.
+- No output node is reachable from `initialNode`.
+- The graph path escapes `.pi/graphs`.
 
-### 4.1 Dependencies
-- **New Dependency**: `@pi-extensions/subagents` (for executing sub-agent nodes).
-- **New Dependency**: `@pi-extensions/workflows` (for executing workflow nodes).
-- **New Dependency**: `js-yaml` (for parsing graph definitions).
+## 5. Execution
 
-### 4.2 Architectural Impact
-- **Complexity**: Increases the capability of the agent to handle iterative and conditional processes.
-- **Consistency**: Follows the pattern established by the `workflows` package, ensuring a familiar developer experience.
-- **Breaking Changes**: No breaking changes to existing packages.
+`GraphEngine.execute(graphName, input, ui?)`:
 
-### 4.3 Performance & Risks
-- **Infinite Loops**: Risk of circular dependencies in the graph. Mitigation: Implement a `MAX_ITERATIONS` limit (e.g., 20).
-- **State Management**: Large outputs in the `GraphContext` could increase memory usage. Mitigation: Allow nodes to specify which parts of the context they require.
+1. Loads and validates the graph.
+2. Executes nodes until an output node or a node with no outgoing edges is reached.
+3. Stores every node result in `GraphContext.outputs`.
+4. Throws after `MAX_ITERATIONS = 50` to stop runaway cycles.
+5. Returns `{ result, outputs }`, where `result` is the terminal output message or `null`.
+
+Commands and the `graph_run` tool use `ctx.ui` for progress notifications. The engine itself only depends on the small `GraphUi` port.
+
+## 6. Integration
+
+- Commands: `/graph:{name}` for every graph directory discovered at extension load.
+- Tool: `graph_run` with `graphName` and `input`.
+- UI: `ctx.ui.notify` for node progress and errors.
+
+## 7. Risks
+
+- **Infinite loops:** bounded by `MAX_ITERATIONS`; the error reports the graph name.
+- **Ambiguous edges:** multiple unconditional edges are rejected instead of silently picking the first.
+- **Large outputs:** every node result stays in memory for the lifetime of the run.
+- **Condition language:** intentionally small; complex routing belongs in a workflow or sub-agent.
