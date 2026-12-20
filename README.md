@@ -1,16 +1,18 @@
 # pi-extensions
 
-A TypeScript monorepo of extensions for the Pi coding agent. It provides sub-agent orchestration, YAML workflows, graph-based execution, persistent memory, and supporting identity, planning, evaluation, observability, tool, and connector packages.
+A TypeScript monorepo of extensions for the [Pi](https://github.com/earendil-works/pi) coding agent.
 
-> **Status:** P0, P1, and P2 implementation work are complete. A live host smoke test is still required before calling this production-ready. See `docs/CODE_REVIEW_AND_REMEDIATION.md` for the full review, decisions, and remaining work.
+It ships four installable extensions — **sub-agents**, **workflows**, **graphs**, and **memory** — plus six supporting libraries they are built on: **observability**, **identity**, **tools**, **planning**, **evaluation**, and **connectors**.
+
+> **Status:** pre-1.0. Unit and integration tests pass (86 tests across 19 files), but a live host smoke test with a real model is still outstanding. Several components are deliberately simple reference implementations — see [Known Gaps](#known-gaps).
 
 ## Requirements
 
-- Node.js `>=22` (tested on Node 24)
+- Node.js `>=22` (developed on Node 24)
 - npm 11+
-- TypeScript 7.0.2 (installed at the workspace root)
+- TypeScript 7 is installed at the workspace root as a dev dependency
 
-## Quick Start
+## Quick start
 
 ```bash
 npm ci
@@ -19,7 +21,7 @@ npm run setup:pi
 npm test
 ```
 
-`npm run setup:pi` creates a local `.pi/settings.json` from `.pi/settings.example.json` if one does not already exist. The settings file points at the built extension entrypoints:
+`npm run setup:pi` copies `.pi/settings.example.json` to `.pi/settings.json` if the latter does not exist. The settings file points at the **built** entrypoints:
 
 ```json
 {
@@ -32,54 +34,65 @@ npm test
 }
 ```
 
-Then launch Pi in this project. The extensions register their commands and tools from the built `dist` output.
+Launch Pi from this directory and the extensions register their tools, commands, and renderers from `dist`.
 
-## Verify Everything
+## What you get
 
-```bash
-npm run verify
-```
+| Package | Kind | What it adds |
+| --- | --- | --- |
+| `@pi-extensions/subagents` | extension | `subagent` / `list_subagents` tools, `/subagent:<name>` commands, `.pi/subagents/*/SUBAGENT.md` discovery |
+| `@pi-extensions/workflows` | extension | `workflow_run` tool, `/workflow:<name>` commands, `.pi/workflows/*/WORKFLOW.yaml` execution with sequential and parallel steps |
+| `@pi-extensions/graphs` | extension | `graph_run` tool, `/graph:<name>` commands, `.pi/graphs/*/GRAPH.yaml` traversal with conditional branching |
+| `@pi-extensions/memory` | extension | `save_memory` / `get_memory` / `list_memories` / `delete_memory` tools backed by markdown files |
+| `@pi-extensions/observability` | library | `TelemetryClient` spans and pluggable sinks (no-op by default) |
+| `@pi-extensions/identity` | library | In-memory identities, roles, and permission checks |
+| `@pi-extensions/tools` | library | Tool registry with TypeBox argument validation and role gating |
+| `@pi-extensions/planning` | library | `Planner` contract and a fixed-template `TemplatePlanner` |
+| `@pi-extensions/evaluation` | library | `Evaluator` contract and an `ExactMatchEvaluator` |
+| `@pi-extensions/connectors` | library | `BaseConnector` contract, registry, and a reference HTTP connector |
 
-This runs:
+Each package has its own `README.md` with API details and its own `AGENTS.md` with agent-facing working rules.
 
-```text
-check -> format:check -> clean -> build -> typecheck -> test
-```
-
-Current expected result: no lint/format findings, zero TypeScript diagnostics, and 86 passing tests.
-
-## Repository Layout
+## Repository layout
 
 ```text
 packages/
-  connectors/       Connector registry and sample HTTP connector
-  evaluation/       Evaluator interface and exact-match evaluator
-  graphs/           Graph loader, validator, and execution engine
-  identity/         In-memory role-based identity manager
-  memory/           Semantic/episodic memory tools and filesystem repository
-  observability/    Telemetry interface and default client
-  planning/         Planner interface and template planner
-  subagents/        Sub-agent discovery, sessions, executor, and TUI renderer
-  tools/            Tool registry and TypeBox validation
-  workflows/        YAML workflow loader, validator, and execution engine
-.pi/
-  subagents/        Tracked SUBAGENT.md definitions
-  workflows/        Tracked WORKFLOW.yaml definitions
-  graphs/           Tracked graph definitions
-  settings.example.json
-scripts/
-  setup-pi.mjs      Local settings bootstrap
-docs/
-  CODE_REVIEW_AND_REMEDIATION.md
-  ADR-001-graph-conditions.md
-  ADR-002-pi-assets.md
+  observability/    Telemetry spans and sinks              (no internal deps)
+  identity/         Identities, roles, permissions         (no internal deps)
+  evaluation/       Evaluator contract                     (no internal deps)
+  planning/         Planner contract                       (no internal deps)
+  connectors/       Connector contract                     (no internal deps)
+  tools/            Tool registry                          -> identity
+  memory/           Memory service + Pi tools               -> observability
+  subagents/        Sub-agent service + Pi extension        -> observability, memory, tools, identity, planning
+  workflows/        Workflow engine + Pi extension          -> observability, subagents, planning, evaluation
+  graphs/           Graph engine + Pi extension             -> observability, planning, subagents, workflows
+apps/               Reserved for top-level applications
+.pi/                Extension assets and local settings
+scripts/            setup-pi.mjs settings bootstrap
+tests/              Cross-package integration tests
 ```
 
-## `.pi` Assets
+## Project assets
 
-Sub-agent, workflow, and graph definitions are project assets and are tracked. Local machine settings remain in `.pi/settings.json`, which is gitignored.
+The four extensions read definitions from `.pi/`:
 
-A sub-agent is a directory containing `SUBAGENT.md`:
+```text
+.pi/
+  settings.example.json      Tracked template for .pi/settings.json
+  settings.json              Local, machine-specific extension list
+  subagents/<name>/SUBAGENT.md
+  subagents/<name>/memory/   Written by the sub-agent at runtime
+  subagents/<name>/skills/   Optional per-agent SKILL.md folders
+  workflows/<name>/WORKFLOW.yaml
+  graphs/<name>/GRAPH.yaml   (no example committed yet)
+```
+
+Sub-agent memory is deliberately scoped per agent, so one agent's accumulated knowledge does not leak into another's prompt.
+
+### Sub-agent
+
+A sub-agent is a directory containing `SUBAGENT.md`. The YAML frontmatter is optional; without it the parser falls back to reading a leading `# Heading` plus a description line.
 
 ```markdown
 ---
@@ -92,50 +105,108 @@ systemPrompt: |
   You are a careful TypeScript engineer.
 ---
 
-Additional context for the sub-agent.
+Extra context appended to the sub-agent's system prompt.
 ```
 
-A workflow is a directory containing `WORKFLOW.yaml`. A graph is a directory containing `GRAPH.yaml`. Both are validated before execution.
+The directory name is the agent handle. `model` must resolve through the host's model registry or the call fails with a configuration error. `allowedTools` is forwarded to the SDK tool allowlist, not just written into the prompt.
 
-## Security Notes
+### Workflow
 
-- Graph, workflow, and sub-agent names are validated before being used in filesystem paths.
-- Resolved paths are confined to the intended project root.
-- Sub-agent `allowedTools` is passed to the SDK tool allowlist, not only to the prompt.
-- The tool registry rejects an identity without a matching role/permission when an identity is supplied.
-- Telemetry records task/input lengths rather than raw task text.
-- `createSubAgentService` registers a `host-agent` identity by default; callers can pass a different `identityId` or an `IdentityManager`.
+```yaml
+name: idea-to-pr
+description: Turns an idea into a pull request.
+steps:
+  - id: design
+    agent: architect
+    prompt: "Produce a design for:\n\n{{input}}"
+  - id: implement
+    agent: coder
+    prompt: "Implement the design at {{design}}."
+  - id: checks
+    parallel:
+      - id: test
+        agent: tester
+        prompt: "Test the change described in {{implement}}."
+      - id: review
+        agent: reviewer
+        prompt: "Review the change described in {{implement}}."
+```
 
-Host-specific identity derivation (mapping a real user/session to an identity) is still project-specific. Pass an `IdentityManager` and `identityId` from the host integration if you need that boundary.
+Prompt templates support `{{input}}` and `{{<stepId>}}` (a trailing `{{<stepId>.output}}` is also accepted). Referencing a step that has not produced output yet throws.
 
-## Development Commands
+### Graph
+
+```yaml
+name: triage
+initialNode: attempt
+nodes:
+  - id: attempt
+    type: subagent
+    config:
+      subagent: { agentName: coder, prompt: "Fix the issue and reply PASS or FAIL: {{input}}" }
+  - id: verdict
+    type: condition
+    config:
+      condition: { expression: "PASS" }
+  - id: done
+    type: output
+    config:
+      output: { message: "Fixed: {{outputs.attempt}}" }
+  - id: escalate
+    type: output
+    config:
+      output: { message: "Escalating: {{outputs.attempt}}" }
+edges:
+  - { from: attempt, to: verdict }
+  - { from: verdict, to: done, conditionValue: true }
+  - { from: verdict, to: escalate, conditionValue: false }
+```
+
+Nodes are `subagent`, `workflow`, `condition`, or `output`. Every graph must contain a reachable `output` node. Edges may carry a `conditionValue` matched against the producing node's result, with an unconditional edge acting as the default branch. Execution is capped at 50 node transitions.
+
+A bare condition expression is a substring test against earlier string outputs; `nodeId == "value"` and `nodeId != "value"` compare the whole stringified output. There is no general expression language.
+
+## Development commands
 
 ```bash
-npm run build       # tsc -b across all project references
-npm run check         # Biome lint + format + import checks
-npm run lint          # Biome lint only
-npm run format        # Biome format with fixes
-npm run format:check  # Biome format check without writes
-npm run clean         # tsc -b --clean
-npm run typecheck     # tsc -b --pretty false
-npm test              # vitest run
-npm run test:coverage # vitest with V8 coverage
-npm run test:watch    # vitest watch mode
-npm run setup:pi      # copy the settings example when missing
-npm run verify        # check + format check + clean + build + typecheck + test
+npm run build        # tsc -b across all project references
+npm run clean        # tsc -b --clean
+npm run typecheck    # tsc -b --pretty false
+npm run check        # Biome lint + format + import checks
+npm run lint         # Biome lint only
+npm run format       # Biome format with fixes
+npm run format:check # Biome format check, no writes
+npm test             # vitest run (all packages)
+npm run test:coverage
+npm run test:watch
+npm run setup:pi
+npm run verify       # check -> format:check -> clean -> build -> typecheck -> test
 ```
 
-Tests resolve `@pi-extensions/*` to package `src` through `vitest.config.ts`, so they do not depend on stale `dist` output.
+Scope any command to a single package with the workspace flag, for example `npm run build -w @pi-extensions/subagents` or `npx vitest run packages/subagents`.
 
-## Known Gaps
+`vitest.config.ts` aliases `@pi-extensions/*` to package **source**, so tests never depend on stale `dist` output.
 
-- CI also runs coverage without thresholds, a high-severity dependency audit, entrypoint imports, and `npm pack --dry-run` for every package.
-- `npm audit --audit-level=high` passes; three low/moderate advisories remain in transitive `minimatch`/`semver` dependencies until the host SDK updates them.
+## Security properties
+
+- Graph, workflow, and sub-agent names are validated against `^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$` before being used in a filesystem path.
+- Resolved definition paths must stay inside the intended project root (`resolveWithin`).
+- Memory names are sanitized before becoming filenames, and memory writes are atomic (temp file plus rename).
+- Sub-agent `allowedTools` is passed to the SDK tool allowlist, not only to the prompt.
+- The tool registry rejects an invocation from an identity whose roles do not cover `tool:execute` or `tool:<name>`, when an identity is supplied.
+- Telemetry records task and input lengths rather than raw task text.
+- Session concurrency is bounded per service and process-wide.
+
+## Known gaps
+
+- `@pi-extensions/evaluation` has no tests of its own.
+- `npm audit --audit-level=high` passes; low/moderate advisories remain in transitive `minimatch` / `semver` copies pinned by the host SDK.
 - Telemetry defaults to a no-op sink. Use `ConsoleTelemetrySink` for local debugging.
-- Some components are intentionally simple stubs (`TemplatePlanner`, `ExactMatchEvaluator`, `SampleHttpConnector`).
-- Identity roles are in-memory; there is no persistence layer.
-- A live host smoke test with a real model and real sub-agent/workflow/graph execution is still required before release.
+- `TemplatePlanner`, `ExactMatchEvaluator`, and `SampleHttpConnector` are intentionally simple reference implementations, not production strategies.
+- Identity roles are in memory only; there is no persistence layer and no host-specific user-to-identity mapping.
+- `.pi/graphs/` has no committed example, and `apps/` is empty — both are placeholders.
+- A live smoke test with a real model, real sub-agent calls, and real workflow/graph execution is still required before release.
 
 ## License
 
-MIT. See `LICENSE`.
+MIT. See [LICENSE](LICENSE).
