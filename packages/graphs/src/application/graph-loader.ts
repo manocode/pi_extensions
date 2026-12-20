@@ -1,9 +1,9 @@
 import * as fs from 'node:fs';
-import { assertResourceName, resolveWithin } from '@pi-extensions/subagents';
+import { assertResourceName, resolveWithin } from '@pi-extensions/agents';
 import * as yaml from 'js-yaml';
 import type { GraphDefinition, GraphNode, NodeType } from '../domain/types.js';
 
-const NODE_TYPES: readonly NodeType[] = ['subagent', 'workflow', 'condition', 'output'];
+const NODE_TYPES: readonly NodeType[] = ['agent', 'workflow', 'condition', 'output'];
 
 /**
  * Loads and validates graph definitions from the filesystem.
@@ -93,9 +93,9 @@ export class GraphLoader {
         }
 
         switch (node.type) {
-            case 'subagent':
-                if (!node.config?.subagent?.agentName || !node.config.subagent.prompt) {
-                    throw new Error(`Sub-agent node '${node.id}' requires agentName and prompt.`);
+            case 'agent':
+                if (!node.config?.agent?.agentName || !node.config.agent.prompt) {
+                    throw new Error(`Agent node '${node.id}' requires agentName and prompt.`);
                 }
                 break;
             case 'workflow':

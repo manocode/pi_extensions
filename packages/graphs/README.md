@@ -34,9 +34,9 @@ initialNode: attempt
 description: Fix a failing test, escalating to a full workflow when needed.
 nodes:
   - id: attempt
-    type: subagent
+    type: agent
     config:
-      subagent:
+      agent:
         agentName: coder
         prompt: "Fix the failing test and reply PASS if it now passes, FAIL otherwise:\n\n{{input}}"
   - id: decide
@@ -69,7 +69,7 @@ The bare `expression: "PASS"` above is the substring form — it is true when an
 
 | Type | `config` shape | Produces |
 | --- | --- | --- |
-| `subagent` | `{ subagent: { agentName, prompt } }` | The sub-agent's response. |
+| `agent` | `{ agent: { agentName, prompt } }` | The agent's response. |
 | `workflow` | `{ workflow: { workflowName, input } }` | The workflow's final output. |
 | `condition` | `{ condition: { expression } }` | A boolean. |
 | `output` | `{ output: { message } }` | The interpolated message; ends execution. |
@@ -113,7 +113,7 @@ The last form is a backward-compatibility fallback, not a general expression lan
 - `nodes` is absent, empty, or not an array;
 - `edges` is absent or not an array;
 - a node lacks a non-empty string `id`, or two nodes share an id;
-- a node's `type` is not one of `subagent`, `workflow`, `condition`, `output`;
+- a node's `type` is not one of `agent`, `workflow`, `condition`, `output`;
 - a node's `config` is missing the fields its type requires;
 - an edge lacks string `from` / `to`, or references an unknown node;
 - **no `output` node is reachable** from `initialNode`.
@@ -124,7 +124,7 @@ The last form is a backward-compatibility fallback, not a general expression lan
 | --- | --- | --- |
 | Tool | `graph_run` | Parameters `{ graphName, input }`. Returns the terminal result, or the full node output map when no output node ran. |
 | Command | `/graph:<name>` | One per graph directory discovered at load. |
-| Hook | `session_shutdown` | Disposes the shared `SubAgentService`. |
+| Hook | `session_shutdown` | Disposes the shared `AgentService`. |
 
 Progress is reported through `ui.notify` for every node transition and for workflow node sub-messages.
 
@@ -134,21 +134,21 @@ Progress is reported through `ui.notify` for every node transition and for workf
 import { GraphEngine, GraphLoader } from '@pi-extensions/graphs';
 import { DefaultTelemetryClient } from '@pi-extensions/observability';
 import { TemplatePlanner } from '@pi-extensions/planning';
-import { createSubAgentService } from '@pi-extensions/subagents';
+import { createAgentService } from '@pi-extensions/agents';
 import { WorkflowEngine } from '@pi-extensions/workflows';
 
 const root = process.cwd();
-const subAgents = createSubAgentService({ cwd: root });
+const agents = createAgentService({ cwd: root });
 const engine = new GraphEngine(
     new GraphLoader(root),
-    subAgents,
+    agents,
     new WorkflowEngine({ cwd: root }, new DefaultTelemetryClient(), new TemplatePlanner()),
 );
 
 const result = await engine.execute('triage', 'flaky test in memory store');
 result.result;   // terminal output message, or null
 result.outputs;  // { [nodeId]: value }
-await subAgents.dispose();
+await agents.dispose();
 ```
 
 ### `GraphEngine.execute(name, input, ui?)`

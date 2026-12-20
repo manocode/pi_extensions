@@ -62,7 +62,7 @@ Implement `TelemetrySink` to ship spans to an exporter; all methods are optional
 
 - **Sink, not client, is the extension point.** Callers depend on `TelemetryClient`; transports are swapped by construction. Nothing in this package imports a transport SDK.
 - **Idempotent `endSpan`.** Guards against double-reporting when cleanup paths and happy paths both close a span.
-- **No payload capture by policy.** The contract encourages attributes to carry lengths and identifiers rather than raw task text; consumers such as `@pi-extensions/memory` and `@pi-extensions/subagents` follow this.
+- **No payload capture by policy.** The contract encourages attributes to carry lengths and identifiers rather than raw task text; consumers such as `@pi-extensions/memory` and `@pi-extensions/agents` follow this.
 
 ## Tests
 
@@ -74,7 +74,7 @@ npx vitest run packages/observability
 
 ## Related
 
-- Consumers: `@pi-extensions/memory`, `@pi-extensions/subagents`, `@pi-extensions/workflows`, `@pi-extensions/graphs`.
+- Consumers: `@pi-extensions/memory`, `@pi-extensions/agents`, `@pi-extensions/workflows`, `@pi-extensions/graphs`.
 
 ## License
 

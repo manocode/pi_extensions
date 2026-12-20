@@ -4,12 +4,12 @@
 
 export type NodeId = string;
 
-export type NodeType = 'subagent' | 'workflow' | 'condition' | 'output';
+export type NodeType = 'agent' | 'workflow' | 'condition' | 'output';
 
 export type ConditionValue = string | number | boolean;
 
-export interface SubAgentNodeConfig {
-    subagent: {
+export interface AgentNodeConfig {
+    agent: {
         agentName: string;
         prompt: string;
     };
@@ -35,7 +35,7 @@ export interface OutputNodeConfig {
 }
 
 export type GraphNode =
-    | { id: NodeId; type: 'subagent'; config: SubAgentNodeConfig }
+    | { id: NodeId; type: 'agent'; config: AgentNodeConfig }
     | { id: NodeId; type: 'workflow'; config: WorkflowNodeConfig }
     | { id: NodeId; type: 'condition'; config: ConditionNodeConfig }
     | { id: NodeId; type: 'output'; config: OutputNodeConfig };

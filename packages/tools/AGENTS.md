@@ -27,7 +27,7 @@ npx vitest run packages/tools
 
 - **Authorization runs before validation. Keep that order.** Reversing it would let an unauthorized caller learn the schema from the error message. This is asserted by tests in `tests/layered-architecture.test.ts` and `tests/tool-registry.test.ts`.
 - **Use `Value.Check`, never `Value.Cast`.** Silent coercion would turn `{ a: '1' }` into a valid call. The test suite asserts rejection of type-mismatched arguments.
-- **Keep `identity` optional.** Omitting it is the "trusted caller" path used by Pi tool handlers. Making it required would break every registration in `@pi-extensions/subagents` and `@pi-extensions/memory`.
+- **Keep `identity` optional.** Omitting it is the "trusted caller" path used by Pi tool handlers. Making it required would break every registration in `@pi-extensions/agents` and `@pi-extensions/memory`.
 - **Keep the accepted-role list explicit.** It reads `'*'`, `'admin'`, `'user'`, `'tool:execute'`, and `tool:<name>`. Widening it silently widens every consumer's authorization.
 - **`domain/types.ts` may import only types** (`import type`), from `@pi-extensions/identity` and `typebox`. No runtime imports in the domain layer.
 - **Do not add a `dispose()` or lifecycle.** Registry lifetime is the caller's business.

@@ -4,7 +4,7 @@ Package-local working rules. The root [`AGENTS.md`](../../AGENTS.md) also applie
 
 ## What this package is
 
-Both a library and a Pi extension. `src/index.ts` default-exports the extension (registers four tools) and named-exports `createMemoryTools`, `MemoryService`, and `FileSystemMemoryRepository` so `@pi-extensions/subagents` can build per-agent memory into a sub-agent session without going through the extension.
+Both a library and a Pi extension. `src/index.ts` default-exports the extension (registers four tools) and named-exports `createMemoryTools`, `MemoryService`, and `FileSystemMemoryRepository` so `@pi-extensions/agents` can build per-agent memory into an agent session without going through the extension.
 
 ## Layout
 
@@ -40,7 +40,7 @@ Dependencies: `@earendil-works/pi-coding-agent`, `@pi-extensions/observability`,
 ## Rules
 
 - **Do not add an index, cache, or database.** The whole value proposition is that memory is inspectable markdown. A cache would also have to be invalidated when a human edits a file by hand.
-- **Keep the extension and the factory in sync.** `createMemoryTools(rootDir)` is used both by the default export and by `@pi-extensions/subagents`. Changing tool names breaks the sub-agent allowlist merge in `pi-sub-agent-executor.ts`, which appends memory tool names to `sessionOptions.tools` explicitly — update both in the same change.
+- **Keep the extension and the factory in sync.** `createMemoryTools(rootDir)` is used both by the default export and by `@pi-extensions/agents`. Changing tool names breaks the agent allowlist merge in `pi-agent-executor.ts`, which appends memory tool names to `sessionOptions.tools` explicitly — update both in the same change.
 - **`MemoryService` must stay framework-free.** It may use `TelemetryClient`, but no Pi imports and no `fs`. If it needs a new capability, extend `MemoryRepository`.
 - **Telemetry records names and span durations, not content.** Keep it that way.
 

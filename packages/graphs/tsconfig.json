@@ -8,7 +8,7 @@
   "references": [
     { "path": "../observability" },
     { "path": "../planning" },
-    { "path": "../subagents" },
+    { "path": "../agents" },
     { "path": "../workflows" }
   ]
 }

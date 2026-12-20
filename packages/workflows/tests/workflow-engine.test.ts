@@ -1,8 +1,8 @@
-import * as subagents from '@pi-extensions/subagents';
+import * as agents from '@pi-extensions/agents';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorkflowEngine } from '../src/application/workflow-engine.js';
 
-vi.mock('@pi-extensions/subagents');
+vi.mock('@pi-extensions/agents');
 
 describe('WorkflowEngine', () => {
     let mockTelemetry: any;
@@ -32,11 +32,11 @@ describe('WorkflowEngine', () => {
         // Mock loadWorkflow to return our mock workflow
         vi.spyOn(engine, 'loadWorkflow').mockResolvedValue(mockWorkflow as any);
 
-        const mockSubAgentService = {
-            callSubAgent: vi.fn().mockResolvedValue('Response'),
+        const mockAgentService = {
+            callAgent: vi.fn().mockResolvedValue('Response'),
             dispose: vi.fn().mockResolvedValue(undefined),
         };
-        (subagents.createSubAgentService as any).mockReturnValue(mockSubAgentService);
+        (agents.createAgentService as any).mockReturnValue(mockAgentService);
 
         const tuiStates: any[] = [];
         const onProgress = (state: any) => {
@@ -68,11 +68,11 @@ describe('WorkflowEngine', () => {
 
         vi.spyOn(engine, 'loadWorkflow').mockResolvedValue(mockWorkflow as any);
 
-        const mockSubAgentService = {
-            callSubAgent: vi.fn().mockRejectedValue(new Error('Step failed')),
+        const mockAgentService = {
+            callAgent: vi.fn().mockRejectedValue(new Error('Step failed')),
             dispose: vi.fn().mockResolvedValue(undefined),
         };
-        (subagents.createSubAgentService as any).mockReturnValue(mockSubAgentService);
+        (agents.createAgentService as any).mockReturnValue(mockAgentService);
 
         const tuiStates: any[] = [];
         const onProgress = (state: any) => {
@@ -98,16 +98,16 @@ describe('WorkflowEngine', () => {
 
         vi.spyOn(engine, 'loadWorkflow').mockResolvedValue(mockWorkflow as any);
 
-        const mockSubAgentService = {
-            callSubAgent: vi.fn().mockResolvedValue('Response'),
+        const mockAgentService = {
+            callAgent: vi.fn().mockResolvedValue('Response'),
             dispose: vi.fn().mockResolvedValue(undefined),
         };
-        (subagents.createSubAgentService as any).mockReturnValue(mockSubAgentService);
+        (agents.createAgentService as any).mockReturnValue(mockAgentService);
 
         await expect(engine.execute('test-workflow', 'input')).rejects.toThrow(
             "Missing workflow template value '{{missing.output}}'",
         );
-        expect(mockSubAgentService.callSubAgent).not.toHaveBeenCalled();
+        expect(mockAgentService.callAgent).not.toHaveBeenCalled();
     });
 
     it('should track parallel steps', async () => {
@@ -128,11 +128,11 @@ describe('WorkflowEngine', () => {
 
         vi.spyOn(engine, 'loadWorkflow').mockResolvedValue(mockWorkflow as any);
 
-        const mockSubAgentService = {
-            callSubAgent: vi.fn().mockResolvedValue('Response'),
+        const mockAgentService = {
+            callAgent: vi.fn().mockResolvedValue('Response'),
             dispose: vi.fn().mockResolvedValue(undefined),
         };
-        (subagents.createSubAgentService as any).mockReturnValue(mockSubAgentService);
+        (agents.createAgentService as any).mockReturnValue(mockAgentService);
 
         const tuiStates: any[] = [];
         const onProgress = (state: any) => {

@@ -4,7 +4,7 @@ Package-local working rules. The root [`AGENTS.md`](../../AGENTS.md) also applie
 
 ## What this package is
 
-The `Planner` contract and its template implementation. Three downstream packages (`subagents`, `workflows`, `graphs`) accept a `Planner` and default to `TemplatePlanner`, so this is a seam, not a feature.
+The `Planner` contract and its template implementation. Three downstream packages (`agents`, `workflows`, `graphs`) accept a `Planner` and default to `TemplatePlanner`, so this is a seam, not a feature.
 
 ## Layout
 
@@ -25,7 +25,7 @@ npx vitest run packages/planning
 
 ## Rules for changing this package
 
-- **Never remove `TemplatePlanner` or change its default status.** `WorkflowEngine`, `PlanningSubAgent`, and `GraphEngine` construct with `new TemplatePlanner()` when no planner is supplied. Removing the default would break all three.
+- **Never remove `TemplatePlanner` or change its default status.** `WorkflowEngine`, `PlanningAgent`, and `GraphEngine` construct with `new TemplatePlanner()` when no planner is supplied. Removing the default would break all three.
 - **`createPlan` returns exactly three steps today.** `workflows/executeDynamic` reads `plan.steps[plan.steps.length - 1]` for the final output, so a zero-step plan throws there. Keep `createPlan` non-empty.
 - **Keep `updatePlan` throwing on an unknown id.** Callers rely on the throw to detect a lost plan; returning a default would hide a bug.
 - **`domain/types.ts` stays dependency-free.** No `randomUUID` import, no `Date` defaults — those belong to the implementation.

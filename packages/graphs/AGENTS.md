@@ -4,7 +4,7 @@ Package-local working rules. The root [`AGENTS.md`](../../AGENTS.md) also applie
 
 ## What this package is
 
-The top of the dependency graph: a YAML graph loader, an execution engine that walks nodes, and the Pi extension surface. It imports from `@pi-extensions/{observability,planning,subagents,workflows}` and **must never be imported by any of them**.
+The top of the dependency graph: a YAML graph loader, an execution engine that walks nodes, and the Pi extension surface. It imports from `@pi-extensions/{observability,planning,agents,workflows}` and **must never be imported by any of them**.
 
 It is also the package with the least committed evidence of use — `.pi/graphs/` does not exist in this repository, so no `/graph:*` commands are registered here and there is no example graph to copy. Tests are the only specification of expected behaviour.
 
@@ -37,7 +37,7 @@ npx vitest run packages/graphs
 4. **Ambiguous branching is an error.** More than one unconditional outgoing edge throws with instructions to add `conditionValue`. A conditioned node with no matching edge and no unconditional fallback also throws. Both messages are asserted in tests.
 5. **Edge matching uses strict equality against `conditionValue`.** `boolean`, `string`, and `number` are supported. Do not coerce `'true'` to `true` — YAML already gives you a boolean.
 6. **Names are validated before the filesystem.** `assertResourceName(graphName, 'graph')` then `resolveWithin(rootDir, '.pi', 'graphs', graphName, 'GRAPH.yaml')`.
-7. **The shared `SubAgentService` is disposed on `session_shutdown`.** The extension creates one service per session; leaking it leaks session slots and prune timers.
+7. **The shared `AgentService` is disposed on `session_shutdown`.** The extension creates one service per session; leaking it leaks session slots and prune timers.
 
 ## Expression evaluation — read before touching
 
@@ -61,6 +61,6 @@ npx vitest run packages/graphs
 
 ## Testing
 
-Vitest, importing from `../src/...`. `graph-loader.test.ts` asserts each rejection path — extend it whenever you add a validation rule. `graph-engine.test.ts` covers traversal, edge selection, condition forms, and interpolation using stub sub-agent/workflow collaborators rather than the real ones.
+Vitest, importing from `../src/...`. `graph-loader.test.ts` asserts each rejection path — extend it whenever you add a validation rule. `graph-engine.test.ts` covers traversal, edge selection, condition forms, and interpolation using stub agent/workflow collaborators rather than the real ones.
 
 Because there is no example graph in the repository, **a test is the only place a valid graph shape is written down.** If you add a feature that changes `GRAPH.yaml` shape, add a fixture graph in the tests and keep the README example in sync.

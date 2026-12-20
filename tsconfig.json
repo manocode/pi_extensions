@@ -8,7 +8,7 @@
     { "path": "./packages/planning" },
     { "path": "./packages/evaluation" },
     { "path": "./packages/memory" },
-    { "path": "./packages/subagents" },
+    { "path": "./packages/agents" },
     { "path": "./packages/workflows" },
     { "path": "./packages/graphs" }
   ]

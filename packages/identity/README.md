@@ -79,7 +79,7 @@ interface Identity {
 
 - **Roles grant permissions; identities hold roles.** Call sites check permissions, never role names, except in `DefaultToolRegistry`, which does an inline role-name check (see `@pi-extensions/tools`) — that duplication is a known simplification.
 - **`assignRole` throws, `removeRole` does not.** Assigning to an unknown identity is a programming error; removing a role that is already absent is a no-op cleanup. Keep this asymmetry.
-- **No persistence on purpose.** Mapping a real user or session to an identity is host-specific. Pass an `IdentityManager` and an `identityId` into `createSubAgentService` from the host integration.
+- **No persistence on purpose.** Mapping a real user or session to an identity is host-specific. Pass an `IdentityManager` and an `identityId` into `createAgentService` from the host integration.
 
 ## Tests
 

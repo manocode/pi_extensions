@@ -5,10 +5,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorkflowEngine } from '../src/application/workflow-engine.js';
 import { WorkflowTester } from '../src/application/workflow-tester.js';
 
-// Mock SubAgentService
-vi.mock('@pi-extensions/subagents', () => ({
-    createSubAgentService: vi.fn().mockReturnValue({
-        callSubAgent: vi.fn().mockResolvedValue('Mocked SubAgent Response'),
+// Mock AgentService
+vi.mock('@pi-extensions/agents', () => ({
+    createAgentService: vi.fn().mockReturnValue({
+        callAgent: vi.fn().mockResolvedValue('Mocked Agent Response'),
         dispose: vi.fn().mockResolvedValue(undefined),
     }),
 }));

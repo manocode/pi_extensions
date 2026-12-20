@@ -18,7 +18,7 @@ Registered in `.pi/settings.json` as a built entrypoint:
 { "extensions": ["../packages/memory/dist/index.js"] }
 ```
 
-Unlike `subagents`, `workflows`, and `graphs`, this package's `package.json` has no `pi` field — it is loaded through the settings list only.
+Unlike `agents`, `workflows`, and `graphs`, this package's `package.json` has no `pi` field — it is loaded through the settings list only.
 
 ## Tools
 
@@ -38,7 +38,7 @@ Unlike `subagents`, `workflows`, and `graphs`, this package's `package.json` has
 <rootDir>/memory/episodic/<sanitized-name>.md
 ```
 
-`rootDir` defaults to `<cwd>/.pi`, so a host-level memory lands in `.pi/memory/semantic/…`. `@pi-extensions/subagents` passes a per-agent root, so each sub-agent keeps private memory under `.pi/subagents/<agentName>/memory/…`.
+`rootDir` defaults to `<cwd>/.pi`, so a host-level memory lands in `.pi/memory/semantic/…`. `@pi-extensions/agents` passes a per-agent root, so each agent keeps private memory under `.pi/agents/<agentName>/memory/…`.
 
 Each file is YAML frontmatter plus the raw content body:
 
@@ -67,7 +67,7 @@ await service.saveMemory('semantic', {
 await service.listMemories('semantic');   // summaries only
 ```
 
-`createMemoryTools(rootDir)` returns the four Pi tool definitions without registering them, which is how `@pi-extensions/subagents` composes memories into a sub-agent's session.
+`createMemoryTools(rootDir)` returns the four Pi tool definitions without registering them, which is how `@pi-extensions/agents` composes memories into an agent's session.
 
 ## API
 

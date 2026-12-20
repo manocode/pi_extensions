@@ -1,9 +1,9 @@
 import fs from 'node:fs/promises';
+import type { AgentService } from '@pi-extensions/agents';
+import * as agents from '@pi-extensions/agents';
+import { assertResourceName, findProjectRoot, resolveWithin } from '@pi-extensions/agents';
 import type { TelemetryClient } from '@pi-extensions/observability';
 import { type Planner, TemplatePlanner } from '@pi-extensions/planning';
-import type { SubAgentService } from '@pi-extensions/subagents';
-import * as subagents from '@pi-extensions/subagents';
-import { assertResourceName, findProjectRoot, resolveWithin } from '@pi-extensions/subagents';
 import yaml from 'js-yaml';
 import type { WorkflowContext, WorkflowDefinition, WorkflowStep, WorkflowTUIState } from '../domain/types.js';
 
@@ -11,9 +11,9 @@ export interface WorkflowEngineContext {
     cwd?: string;
 }
 
-// Orchestrates the execution of multi-step workflows defined in YAML, managing state and sub-agent delegation.
+// Orchestrates the execution of multi-step workflows defined in YAML, managing state and agent delegation.
 export class WorkflowEngine {
-    private readonly MAX_PARALLEL_SUBAGENTS = 4;
+    private readonly MAX_PARALLEL_AGENTS = 4;
 
     constructor(
         private readonly ctx: WorkflowEngineContext,
@@ -47,7 +47,7 @@ export class WorkflowEngine {
             overallStatus: 'Running',
         };
 
-        let service: SubAgentService | undefined;
+        let service: AgentService | undefined;
 
         try {
             onUpdate?.(`Loading workflow ${workflowName}...`);
@@ -66,7 +66,7 @@ export class WorkflowEngine {
                 }
             }
 
-            service = subagents.createSubAgentService(this.ctx);
+            service = agents.createAgentService(this.ctx);
 
             for (const step of definition.steps) {
                 try {
@@ -108,7 +108,7 @@ export class WorkflowEngine {
 
     async executeDynamic(goal: string, agentType: string, onUpdate?: (message: string) => void): Promise<string> {
         const span = this.telemetry.startSpan('workflow:executeDynamic', { attributes: { goalLength: goal.length } });
-        let service: SubAgentService | undefined;
+        let service: AgentService | undefined;
 
         try {
             onUpdate?.(`Generating dynamic plan for: ${goal}...`);
@@ -118,7 +118,7 @@ export class WorkflowEngine {
                 outputs: {},
             };
 
-            service = subagents.createSubAgentService(this.ctx);
+            service = agents.createAgentService(this.ctx);
 
             for (const step of plan.steps) {
                 onUpdate?.(`Dynamic step: ${step.description}`);
@@ -143,12 +143,12 @@ export class WorkflowEngine {
         step: { id: string; description: string },
         agentType: string,
         _context: WorkflowContext,
-        service: SubAgentService,
+        service: AgentService,
         onUpdate?: (message: string) => void,
     ): Promise<string> {
         const span = this.telemetry.startSpan(`workflow:dynamic-step:${step.id}`);
         try {
-            return await service.callSubAgent(agentType, step.description, (event) => onUpdate?.(event.message));
+            return await service.callAgent(agentType, step.description, (event) => onUpdate?.(event.message));
         } finally {
             this.telemetry.endSpan(span);
         }
@@ -157,7 +157,7 @@ export class WorkflowEngine {
     private async executeStep(
         step: WorkflowStep,
         context: WorkflowContext,
-        service: SubAgentService,
+        service: AgentService,
         onUpdate?: (message: string) => void,
         tuiState?: WorkflowTUIState,
         onProgress?: (state: WorkflowTUIState) => void,
@@ -181,7 +181,7 @@ export class WorkflowEngine {
 
             onUpdate?.(`Executing step ${step.id}...`);
             const prompt = this.resolveTemplate(step.prompt, context);
-            const result = await service.callSubAgent(step.agent, prompt, (event) => onUpdate?.(event.message));
+            const result = await service.callAgent(step.agent, prompt, (event) => onUpdate?.(event.message));
             context.outputs[step.id] = result;
 
             const endTime = new Date();
@@ -217,7 +217,7 @@ export class WorkflowEngine {
     private async executeParallel(
         step: WorkflowStep,
         context: WorkflowContext,
-        service: SubAgentService,
+        service: AgentService,
         onUpdate?: (message: string) => void,
         tuiState?: WorkflowTUIState,
         onProgress?: (state: WorkflowTUIState) => void,
@@ -239,66 +239,62 @@ export class WorkflowEngine {
                 onProgress?.(tuiState);
             }
 
-            const results = await this.mapWithConcurrency(
-                step.parallel,
-                this.MAX_PARALLEL_SUBAGENTS,
-                async (subStep) => {
-                    const subStartTime = new Date();
-                    const subSpan = this.telemetry.startSpan(`workflow:parallel-step:${subStep.id}`, {
-                        parentSpanId: span.id,
+            const results = await this.mapWithConcurrency(step.parallel, this.MAX_PARALLEL_AGENTS, async (subStep) => {
+                const subStartTime = new Date();
+                const subSpan = this.telemetry.startSpan(`workflow:parallel-step:${subStep.id}`, {
+                    parentSpanId: span.id,
+                });
+
+                try {
+                    if (!subStep.agent || !subStep.prompt) {
+                        throw new Error(`Parallel step '${subStep.id}' must have both agent and prompt.`);
+                    }
+
+                    if (tuiState) {
+                        tuiState.steps[subStep.id] = {
+                            ...tuiState.steps[subStep.id],
+                            status: 'Running',
+                            startTime: subStartTime,
+                        };
+                        onProgress?.(tuiState);
+                    }
+
+                    const prompt = this.resolveTemplate(subStep.prompt, context);
+                    const result = await service.callAgent(subStep.agent, prompt, (event) => {
+                        onUpdate?.(`[${subStep.id}] ${event.message}`);
                     });
 
-                    try {
-                        if (!subStep.agent || !subStep.prompt) {
-                            throw new Error(`Parallel step '${subStep.id}' must have both agent and prompt.`);
-                        }
-
-                        if (tuiState) {
-                            tuiState.steps[subStep.id] = {
-                                ...tuiState.steps[subStep.id],
-                                status: 'Running',
-                                startTime: subStartTime,
-                            };
-                            onProgress?.(tuiState);
-                        }
-
-                        const prompt = this.resolveTemplate(subStep.prompt, context);
-                        const result = await service.callSubAgent(subStep.agent, prompt, (event) => {
-                            onUpdate?.(`[${subStep.id}] ${event.message}`);
-                        });
-
-                        const subEndTime = new Date();
-                        if (tuiState) {
-                            tuiState.steps[subStep.id] = {
-                                ...tuiState.steps[subStep.id],
-                                status: 'Completed',
-                                endTime: subEndTime,
-                                durationMs: subEndTime.getTime() - subStartTime.getTime(),
-                                output: result,
-                            };
-                            onProgress?.(tuiState);
-                        }
-
-                        return { id: subStep.id, output: result };
-                    } catch (error: unknown) {
-                        const message = error instanceof Error ? error.message : String(error);
-                        const subEndTime = new Date();
-                        if (tuiState) {
-                            tuiState.steps[subStep.id] = {
-                                ...tuiState.steps[subStep.id],
-                                status: 'Failed',
-                                endTime: subEndTime,
-                                durationMs: subEndTime.getTime() - subStartTime.getTime(),
-                                error: message,
-                            };
-                            onProgress?.(tuiState);
-                        }
-                        throw error;
-                    } finally {
-                        this.telemetry.endSpan(subSpan);
+                    const subEndTime = new Date();
+                    if (tuiState) {
+                        tuiState.steps[subStep.id] = {
+                            ...tuiState.steps[subStep.id],
+                            status: 'Completed',
+                            endTime: subEndTime,
+                            durationMs: subEndTime.getTime() - subStartTime.getTime(),
+                            output: result,
+                        };
+                        onProgress?.(tuiState);
                     }
-                },
-            );
+
+                    return { id: subStep.id, output: result };
+                } catch (error: unknown) {
+                    const message = error instanceof Error ? error.message : String(error);
+                    const subEndTime = new Date();
+                    if (tuiState) {
+                        tuiState.steps[subStep.id] = {
+                            ...tuiState.steps[subStep.id],
+                            status: 'Failed',
+                            endTime: subEndTime,
+                            durationMs: subEndTime.getTime() - subStartTime.getTime(),
+                            error: message,
+                        };
+                        onProgress?.(tuiState);
+                    }
+                    throw error;
+                } finally {
+                    this.telemetry.endSpan(subSpan);
+                }
+            });
 
             for (const result of results) {
                 context.outputs[`${step.id}.${result.id}`] = result.output;
