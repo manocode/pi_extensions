@@ -79,6 +79,9 @@ cypress/videos/
 .pi/*
 !.pi/settings.json
 
+# GitHub
+.github/*
+
 
 # Smoke-Test
 smoke-test-project/
