@@ -1,6 +1,6 @@
 # @pi-extensions/workflows
 
-A Pi extension that runs multi-step agent workflows defined in YAML, delegating each step to a sub-agent.
+A Pi extension that runs multi-step agent workflows defined in YAML, delegating each step to an agent.
 
 A workflow is an ordered list of steps; a step names an agent and a prompt, or fans out into parallel sub-steps. Each step's output becomes available to later steps through `{{…}}` template references, so a design → plan → implement → test → review pipeline is a single file.
 
@@ -53,7 +53,7 @@ steps:
 | Field | Required | Purpose |
 | --- | --- | --- |
 | `id` | yes | Unique across the workflow, including sub-step ids. |
-| `agent` | for plain steps | Sub-agent name resolved by `@pi-extensions/subagents`. |
+| `agent` | for plain steps | Agent name resolved by `@pi-extensions/agents`. |
 | `prompt` | for plain steps | Template with `{{…}}` references. |
 | `parallel` | alternative | Non-empty array of sub-steps, each with `id`, `agent`, `prompt`. |
 
@@ -101,11 +101,11 @@ const result = await engine.execute(
 | --- | --- |
 | `loadWorkflow(name)` | Validates the name, resolves `<root>/.pi/workflows/<name>/WORKFLOW.yaml`, parses and validates it. |
 | `execute(name, input, onUpdate?, onProgress?)` | Runs every top-level step in order and returns the **last top-level step's** output. Returns the fallback string `Workflow completed with no output.` when that step produced nothing. |
-| `executeDynamic(goal, agentType, onUpdate?)` | Uses the injected `Planner` to derive steps, then runs one sub-agent call per step. Throws if the plan has no steps. |
+| `executeDynamic(goal, agentType, onUpdate?)` | Uses the injected `Planner` to derive steps, then runs one agent call per step. Throws if the plan has no steps. |
 
 Parallel sub-steps run with a concurrency cap of 4 and store their outputs under `<stepId>.<subStepId>`. A failure in any step marks `overallStatus` as `Failed`, records the error on that step's `WorkflowTUIState`, and rethrows.
 
-Each run creates and disposes its own `SubAgentService`.
+Each run creates and disposes its own `AgentService`.
 
 ### `WorkflowTester`
 

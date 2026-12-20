@@ -41,9 +41,9 @@ connectors      (no internal deps)
 
 tools        -> identity
 memory       -> observability
-subagents    -> observability, memory, tools, identity, planning
-workflows    -> observability, subagents, planning, evaluation
-graphs       -> observability, planning, subagents, workflows
+agents       -> observability, memory, tools, identity, planning
+workflows    -> observability, agents, planning, evaluation
+graphs       -> observability, planning, agents, workflows
 ```
 
 When you add an import of `@pi-extensions/*` to a package:
@@ -51,7 +51,7 @@ When you add an import of `@pi-extensions/*` to a package:
 1. Add the dependency to that package's `package.json` (`"@pi-extensions/<name>": "*"`) — this monorepo uses `*`, not `workspace:*`.
 2. Add `{ "path": "../<name>" }` to that package's `tsconfig.json` `references`.
 3. If the package is new, add it to the root `tsconfig.json` `references` **and** the `for` list in `.github/workflows/ci.yml`.
-4. Never create a cycle. `graphs -> workflows -> subagents` is the longest chain; keep it that way.
+4. Never create a cycle. `graphs -> workflows -> agents` is the longest chain; keep it that way.
 
 `vitest.config.ts` aliases `@pi-extensions/*` to package `src`, so tests always see source. The alias table is hand-maintained — add new packages there too.
 
@@ -80,11 +80,11 @@ Concrete classes are injected into services through constructors. If you find yo
 
 These are load-bearing and are covered by tests. If a change requires relaxing one, say so explicitly rather than quietly deleting the test.
 
-1. **Path safety.** Any user-supplied resource name goes through `assertResourceName(name, kind)` and `resolveWithin(rootDir, ...)` (both in `@pi-extensions/subagents`, `src/utils.ts`). No raw `path.join(root, userInput)`.
+1. **Path safety.** Any user-supplied resource name goes through `assertResourceName(name, kind)` and `resolveWithin(rootDir, ...)` (both in `@pi-extensions/agents`, `src/utils.ts`). No raw `path.join(root, userInput)`.
 2. **Atomic memory writes.** `FileSystemMemoryRepository.save` writes to a temp file and renames, with a per-file promise queue because Windows refuses to rename over an existing file. Do not simplify this to `fs.writeFile` on the destination.
 3. **Memory name sanitization.** `sanitizeName` strips traversal sequences and rejects empty/`.`/`..`. It must also round-trip content that itself contains `---` frontmatter delimiters.
-4. **Session accounting.** Every acquired slot from `globalSessionLimiter` must be released in a `finally`. `SubAgentService.startSubAgent` releases on executor failure; `SessionManager.delete` releases via its `onDelete` callback.
-5. **Bounded execution.** `GraphEngine.MAX_ITERATIONS` (50), `WorkflowEngine.MAX_PARALLEL_SUBAGENTS` (4), and `executionTimeoutMs` all exist to stop runaway agents. Do not raise them without a stated reason.
+4. **Session accounting.** Every acquired slot from `globalSessionLimiter` must be released in a `finally`. `AgentService.startAgent` releases on executor failure; `SessionManager.delete` releases via its `onDelete` callback.
+5. **Bounded execution.** `GraphEngine.MAX_ITERATIONS` (50), `WorkflowEngine.MAX_PARALLEL_AGENTS` (4), and `executionTimeoutMs` all exist to stop runaway agents. Do not raise them without a stated reason.
 6. **Template resolution failures are loud.** A `{{stepId}}` referencing missing output throws with the list of available keys. Do not degrade to empty strings.
 7. **Telemetry carries no payloads.** Record lengths and identifiers, never task text or memory content.
 8. **Tool authorization precedes validation.** `DefaultToolRegistry.executeTool` checks identity roles before `Value.Check`, so an unauthorized caller learns nothing about the schema.
@@ -92,21 +92,21 @@ These are load-bearing and are covered by tests. If a change requires relaxing o
 ## Testing conventions
 
 - Vitest, files named `*.test.ts` under `packages/<name>/tests/` or root `tests/`.
-- `vitest.config.ts` includes `packages/**/tests/**/*.test.ts` and `tests/**/*.test.ts`. `packages/subagents/tests/smoketests/run.ts` is a manual script and is deliberately **not** collected — do not rename it to `*.test.ts` without making it self-verifying.
+- `vitest.config.ts` includes `packages/**/tests/**/*.test.ts` and `tests/**/*.test.ts`. `packages/agents/tests/smoketests/run.ts` is a manual script and is deliberately **not** collected — do not rename it to `*.test.ts` without making it self-verifying.
 - Tests import from `../src/...` directly, not from `dist`.
 - Filesystem tests use `mkdtemp` under `os.tmpdir()` and clean up in `afterEach`. Use temporary directories, never fixtures inside the repo.
 - `@pi-extensions/evaluation` currently ships no tests — adding them is an open, welcome task.
 
 ## Repository gotchas
 
-- **`.gitignore` hides the assets you probably want to version.** `.pi/*` is ignored with a single exception for `.pi/settings.json`; `.pi/subagents/` and `.pi/workflows/` exist on disk but are untracked, as is `.github/*`. If a change is meant to be committed, use `git add -f` for those paths, or fix the ignore rules deliberately rather than assuming a file "showed up".
+- **`.gitignore` hides the assets you probably want to version.** `.pi/*` is ignored with a single exception for `.pi/settings.json`; `.pi/agents/` and `.pi/workflows/` exist on disk but are untracked, as is `.github/*`. If a change is meant to be committed, use `git add -f` for those paths, or fix the ignore rules deliberately rather than assuming a file "showed up".
 - **`.pi/settings.json` is tracked** and machine-specific. Do not rewrite it to point at another checkout's paths.
 - **`dist/` is build output and gitignored.** Never edit it by hand; extension entrypoints in `settings.json` reference `dist`, so a source change needs `npm run build` before it is observable in a live Pi session.
 - **`apps/` is empty** and reserved. Do not create packages there without asking.
 - **`.pi/graphs/` does not exist yet**, so the graphs extension registers no `/graph:*` commands in this repository. `graph_run` still works for any graph you add.
-- **Skills have two scopes.** `.pi/skills/` belongs to the main agent; sub-agents keep theirs under `.pi/subagents/<agent>/skills/<skill>/SKILL.md`, and `PiSubAgentExecutor` injects a manifest of those into the sub-agent system prompt. Do not point sub-agents at the shared directory.
-- **`packages/memory/package.json` lacks a `pi` field** while `subagents`, `workflows`, and `graphs` have one. This is existing inconsistency, not intent — confirm before normalizing it.
-- **`packages/subagents/tests/smoketests/run.ts`** contains stale comments quoting an older `callSubAgent` signature. Do not treat its comments as documentation.
+- **Skills have two scopes.** `.pi/skills/` belongs to the main agent; agents keep theirs under `.pi/agents/<agent>/skills/<skill>/SKILL.md`, and `PiAgentExecutor` injects a manifest of those into the agent system prompt. Do not point agents at the shared directory.
+- **`packages/memory/package.json` lacks a `pi` field** while `agents`, `workflows`, and `graphs` have one. This is existing inconsistency, not intent — confirm before normalizing it.
+- **`packages/agents/tests/smoketests/run.ts`** contains stale comments quoting an older `callAgent` signature. Do not treat its comments as documentation.
 
 ## Things not to do
 

@@ -1,6 +1,6 @@
 {
   "extensions": [
-    "../packages/subagents/dist/index.js",
+    "../packages/agents/dist/index.js",
     "../packages/workflows/dist/index.js",
     "../packages/graphs/dist/index.js",
     "../packages/memory/dist/index.js"

@@ -1,4 +1,4 @@
-import type { SubAgentService } from '@pi-extensions/subagents';
+import type { AgentService } from '@pi-extensions/agents';
 import type { WorkflowEngine } from '@pi-extensions/workflows';
 import type {
     GraphContext,
@@ -18,7 +18,7 @@ export class GraphEngine {
 
     constructor(
         private readonly loader: GraphLoader,
-        private readonly subAgentService: SubAgentService,
+        private readonly agentService: AgentService,
         private readonly workflowEngine: WorkflowEngine,
     ) {}
 
@@ -66,8 +66,8 @@ export class GraphEngine {
 
     private async executeNode(node: GraphNode, context: GraphContext, ui?: GraphUi): Promise<unknown> {
         switch (node.type) {
-            case 'subagent':
-                return this.executeSubAgentNode(node, context);
+            case 'agent':
+                return this.executeAgentNode(node, context);
             case 'workflow':
                 return this.executeWorkflowNode(node, context, ui);
             case 'condition':
@@ -77,12 +77,12 @@ export class GraphEngine {
         }
     }
 
-    private async executeSubAgentNode(
-        node: Extract<GraphNode, { type: 'subagent' }>,
+    private async executeAgentNode(
+        node: Extract<GraphNode, { type: 'agent' }>,
         context: GraphContext,
     ): Promise<string> {
-        const { agentName, prompt } = node.config.subagent;
-        return this.subAgentService.callSubAgent(agentName, this.interpolate(prompt, context));
+        const { agentName, prompt } = node.config.agent;
+        return this.agentService.callAgent(agentName, this.interpolate(prompt, context));
     }
 
     private async executeWorkflowNode(

@@ -83,8 +83,8 @@ describe('GraphLoader', () => {
             nodes: [
                 {
                     id: 'start',
-                    type: 'subagent',
-                    config: { subagent: { agentName: 'coder', prompt: 'do work' } },
+                    type: 'agent',
+                    config: { agent: { agentName: 'coder', prompt: 'do work' } },
                 },
             ],
             edges: [],

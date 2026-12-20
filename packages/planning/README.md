@@ -2,7 +2,7 @@
 
 The `Planner` contract plus a template implementation that turns a goal into a fixed three-step plan.
 
-Used by `@pi-extensions/subagents` (`PlanningSubAgent`), `@pi-extensions/workflows` (`executeDynamic`), and `@pi-extensions/graphs`. No external dependencies.
+Used by `@pi-extensions/agents` (`PlanningAgent`), `@pi-extensions/workflows` (`executeDynamic`), and `@pi-extensions/graphs`. No external dependencies.
 
 > **Status:** `TemplatePlanner` is a placeholder. It performs no model-driven decomposition — every plan is the same three steps with the goal spliced into the descriptions.
 
@@ -68,7 +68,7 @@ The only implementation. Its step descriptions are cosmetic — callers drive ex
 
 ## Design notes
 
-- **`Planner` is the seam.** `WorkflowEngine` and `PlanningSubAgent` accept a `Planner` in the constructor and default to `TemplatePlanner`. To plug in a model-driven planner, implement `createPlan` / `updatePlan` and pass it at construction — no call-site changes.
+- **`Planner` is the seam.** `WorkflowEngine` and `PlanningAgent` accept a `Planner` in the constructor and default to `TemplatePlanner`. To plug in a model-driven planner, implement `createPlan` / `updatePlan` and pass it at construction — no call-site changes.
 - **Plans live in memory.** `updatePlan` on a plan created before a restart fails. Durable plans are out of scope.
 - **`updatePlan` is a shallow merge.** `{ steps: [...] }` replaces the whole array. It does not merge per-step.
 

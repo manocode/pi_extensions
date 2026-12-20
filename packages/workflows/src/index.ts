@@ -1,8 +1,8 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { defineTool, type ExtensionAPI } from '@earendil-works/pi-coding-agent';
+import { findProjectRoot } from '@pi-extensions/agents';
 import { DefaultTelemetryClient } from '@pi-extensions/observability';
-import { findProjectRoot } from '@pi-extensions/subagents';
 import { Type } from 'typebox';
 import { WorkflowEngine } from './application/workflow-engine.js';
 import { WorkflowTester } from './application/workflow-tester.js';

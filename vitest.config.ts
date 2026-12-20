@@ -13,7 +13,7 @@ export default defineConfig({
             '@pi-extensions/memory': packageSource('memory'),
             '@pi-extensions/observability': packageSource('observability'),
             '@pi-extensions/planning': packageSource('planning'),
-            '@pi-extensions/subagents': packageSource('subagents'),
+            '@pi-extensions/agents': packageSource('agents'),
             '@pi-extensions/tools': packageSource('tools'),
             '@pi-extensions/workflows': packageSource('workflows'),
         },

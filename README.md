@@ -2,7 +2,7 @@
 
 A TypeScript monorepo of extensions for the [Pi](https://github.com/earendil-works/pi) coding agent.
 
-It ships four installable extensions — **sub-agents**, **workflows**, **graphs**, and **memory** — plus six supporting libraries they are built on: **observability**, **identity**, **tools**, **planning**, **evaluation**, and **connectors**.
+It ships four installable extensions — **agents**, **workflows**, **graphs**, and **memory** — plus six supporting libraries they are built on: **observability**, **identity**, **tools**, **planning**, **evaluation**, and **connectors**.
 
 > **Status:** pre-1.0. Unit and integration tests pass (86 tests across 19 files), but a live host smoke test with a real model is still outstanding. Several components are deliberately simple reference implementations — see [Known Gaps](#known-gaps).
 
@@ -26,7 +26,7 @@ npm test
 ```json
 {
   "extensions": [
-    "../packages/subagents/dist/index.js",
+    "../packages/agents/dist/index.js",
     "../packages/workflows/dist/index.js",
     "../packages/graphs/dist/index.js",
     "../packages/memory/dist/index.js"
@@ -40,7 +40,7 @@ Launch Pi from this directory and the extensions register their tools, commands,
 
 | Package | Kind | What it adds |
 | --- | --- | --- |
-| `@pi-extensions/subagents` | extension | `subagent` / `list_subagents` tools, `/subagent:<name>` commands, `.pi/subagents/*/SUBAGENT.md` discovery |
+| `@pi-extensions/agents` | extension | `agent` / `list_agents` tools, `/agent:<name>` commands, `.pi/agents/*/AGENT.md` discovery |
 | `@pi-extensions/workflows` | extension | `workflow_run` tool, `/workflow:<name>` commands, `.pi/workflows/*/WORKFLOW.yaml` execution with sequential and parallel steps |
 | `@pi-extensions/graphs` | extension | `graph_run` tool, `/graph:<name>` commands, `.pi/graphs/*/GRAPH.yaml` traversal with conditional branching |
 | `@pi-extensions/memory` | extension | `save_memory` / `get_memory` / `list_memories` / `delete_memory` tools backed by markdown files |
@@ -63,10 +63,10 @@ packages/
   planning/         Planner contract                       (no internal deps)
   connectors/       Connector contract                     (no internal deps)
   tools/            Tool registry                          -> identity
-  memory/           Memory service + Pi tools               -> observability
-  subagents/        Sub-agent service + Pi extension        -> observability, memory, tools, identity, planning
-  workflows/        Workflow engine + Pi extension          -> observability, subagents, planning, evaluation
-  graphs/           Graph engine + Pi extension             -> observability, planning, subagents, workflows
+  memory/           Memory service + Pi tools              -> observability
+  agents/           Agent service + Pi extension           -> observability, memory, tools, identity, planning
+  workflows/        Workflow engine + Pi extension         -> observability, agents, planning, evaluation
+  graphs/           Graph engine + Pi extension            -> observability, planning, agents, workflows
 apps/               Reserved for top-level applications
 .pi/                Extension assets and local settings
 scripts/            setup-pi.mjs settings bootstrap
@@ -81,18 +81,18 @@ The four extensions read definitions from `.pi/`:
 .pi/
   settings.example.json      Tracked template for .pi/settings.json
   settings.json              Local, machine-specific extension list
-  subagents/<name>/SUBAGENT.md
-  subagents/<name>/memory/   Written by the sub-agent at runtime
-  subagents/<name>/skills/   Optional per-agent SKILL.md folders
+  agents/<name>/AGENT.md
+  agents/<name>/memory/   Written by the agent at runtime
+  agents/<name>/skills/   Optional per-agent SKILL.md folders
   workflows/<name>/WORKFLOW.yaml
   graphs/<name>/GRAPH.yaml   (no example committed yet)
 ```
 
-Sub-agent memory is deliberately scoped per agent, so one agent's accumulated knowledge does not leak into another's prompt.
+Agent memory is deliberately scoped per agent, so one agent's accumulated knowledge does not leak into another's prompt.
 
-### Sub-agent
+### Agent
 
-A sub-agent is a directory containing `SUBAGENT.md`. The YAML frontmatter is optional; without it the parser falls back to reading a leading `# Heading` plus a description line.
+An agent is a directory containing `AGENT.md`. The YAML frontmatter is optional; without it the parser falls back to reading a leading `# Heading` plus a description line.
 
 ```markdown
 ---
@@ -105,7 +105,7 @@ systemPrompt: |
   You are a careful TypeScript engineer.
 ---
 
-Extra context appended to the sub-agent's system prompt.
+Extra context appended to the agent's system prompt.
 ```
 
 The directory name is the agent handle. `model` must resolve through the host's model registry or the call fails with a configuration error. `allowedTools` is forwarded to the SDK tool allowlist, not just written into the prompt.
@@ -141,9 +141,9 @@ name: triage
 initialNode: attempt
 nodes:
   - id: attempt
-    type: subagent
+    type: agent
     config:
-      subagent: { agentName: coder, prompt: "Fix the issue and reply PASS or FAIL: {{input}}" }
+      agent: { agentName: coder, prompt: "Fix the issue and reply PASS or FAIL: {{input}}" }
   - id: verdict
     type: condition
     config:
@@ -162,7 +162,7 @@ edges:
   - { from: verdict, to: escalate, conditionValue: false }
 ```
 
-Nodes are `subagent`, `workflow`, `condition`, or `output`. Every graph must contain a reachable `output` node. Edges may carry a `conditionValue` matched against the producing node's result, with an unconditional edge acting as the default branch. Execution is capped at 50 node transitions.
+Nodes are `agent`, `workflow`, `condition`, or `output`. Every graph must contain a reachable `output` node. Edges may carry a `conditionValue` matched against the producing node's result, with an unconditional edge acting as the default branch. Execution is capped at 50 node transitions.
 
 A bare condition expression is a substring test against earlier string outputs; `nodeId == "value"` and `nodeId != "value"` compare the whole stringified output. There is no general expression language.
 
@@ -183,16 +183,16 @@ npm run setup:pi
 npm run verify       # check -> format:check -> clean -> build -> typecheck -> test
 ```
 
-Scope any command to a single package with the workspace flag, for example `npm run build -w @pi-extensions/subagents` or `npx vitest run packages/subagents`.
+Scope any command to a single package with the workspace flag, for example `npm run build -w @pi-extensions/agents` or `npx vitest run packages/agents`.
 
 `vitest.config.ts` aliases `@pi-extensions/*` to package **source**, so tests never depend on stale `dist` output.
 
 ## Security properties
 
-- Graph, workflow, and sub-agent names are validated against `^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$` before being used in a filesystem path.
+- Graph, workflow, and agent names are validated against `^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$` before being used in a filesystem path.
 - Resolved definition paths must stay inside the intended project root (`resolveWithin`).
 - Memory names are sanitized before becoming filenames, and memory writes are atomic (temp file plus rename).
-- Sub-agent `allowedTools` is passed to the SDK tool allowlist, not only to the prompt.
+- Agent `allowedTools` is passed to the SDK tool allowlist, not only to the prompt.
 - The tool registry rejects an invocation from an identity whose roles do not cover `tool:execute` or `tool:<name>`, when an identity is supplied.
 - Telemetry records task and input lengths rather than raw task text.
 - Session concurrency is bounded per service and process-wide.
@@ -205,7 +205,7 @@ Scope any command to a single package with the workspace flag, for example `npm 
 - `TemplatePlanner`, `ExactMatchEvaluator`, and `SampleHttpConnector` are intentionally simple reference implementations, not production strategies.
 - Identity roles are in memory only; there is no persistence layer and no host-specific user-to-identity mapping.
 - `.pi/graphs/` has no committed example, and `apps/` is empty — both are placeholders.
-- A live smoke test with a real model, real sub-agent calls, and real workflow/graph execution is still required before release.
+- A live smoke test with a real model, real agent calls, and real workflow/graph execution is still required before release.
 
 ## License
 

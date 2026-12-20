@@ -4,7 +4,7 @@ Package-local working rules. The root [`AGENTS.md`](../../AGENTS.md) also applie
 
 ## What this package is
 
-The identity/permission contract plus a single in-memory implementation. It has no dependencies and must never gain one — `@pi-extensions/tools` and `@pi-extensions/subagents` both build on it.
+The identity/permission contract plus a single in-memory implementation. It has no dependencies and must never gain one — `@pi-extensions/tools` and `@pi-extensions/agents` both build on it.
 
 ## Layout
 
@@ -25,7 +25,7 @@ npx vitest run packages/identity
 
 ## Rules for changing this package
 
-- **Adding a member to `IdentityManager` is a breaking change** for `@pi-extensions/tools` and `@pi-extensions/subagents`. Prefer optional members or a new interface.
+- **Adding a member to `IdentityManager` is a breaking change** for `@pi-extensions/tools` and `@pi-extensions/agents`. Prefer optional members or a new interface.
 - **Preserve the throw/no-op asymmetry.** `assignRole` throws on an unknown identity; `removeRole` is silent. This is intentional and tested — do not "make them consistent".
 - **Keep `registerIdentity` copying defensively.** `{ ...identity, roles: [...roles], attributes: { ...attributes } }` prevents aliasing bugs where a caller's array mutation silently changes authorization.
 - **Do not add persistence, crypto, or a database driver.** Host integration supplies identity; this package only evaluates it.

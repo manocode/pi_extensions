@@ -1,9 +1,9 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { defineTool, type ExtensionAPI } from '@earendil-works/pi-coding-agent';
+import { createAgentService, findProjectRoot } from '@pi-extensions/agents';
 import { DefaultTelemetryClient } from '@pi-extensions/observability';
 import { TemplatePlanner } from '@pi-extensions/planning';
-import { createSubAgentService, findProjectRoot } from '@pi-extensions/subagents';
 import { WorkflowEngine } from '@pi-extensions/workflows';
 import { Type } from 'typebox';
 import { GraphEngine } from './application/graph-engine.js';
@@ -21,12 +21,12 @@ export default async function (pi: ExtensionAPI) {
     const loader = new GraphLoader(root);
     const telemetry = new DefaultTelemetryClient();
     const planner = new TemplatePlanner();
-    const subAgentService = createSubAgentService({ cwd: root });
+    const agentService = createAgentService({ cwd: root });
     const workflowEngine = new WorkflowEngine({ cwd: root }, telemetry, planner);
-    const engine = new GraphEngine(loader, subAgentService, workflowEngine);
+    const engine = new GraphEngine(loader, agentService, workflowEngine);
 
     pi.on('session_shutdown', async () => {
-        await subAgentService.dispose();
+        await agentService.dispose();
     });
 
     // Register dynamic commands for each graph.
