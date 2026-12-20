@@ -1,5 +1,5 @@
 {
-  "extends": "../../tsconfig.json",
+  "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "outDir": "dist",
     "rootDir": "src",
@@ -8,6 +8,7 @@
   "include": ["src/**/*"],
   "references": [
     { "path": "../observability" },
+    { "path": "../memory" },
     { "path": "../tools" },
     { "path": "../identity" },
     { "path": "../planning" }

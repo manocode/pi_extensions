@@ -6,7 +6,7 @@ export abstract class MemoryEntry {
         public readonly name: string,
         public readonly description: string,
         public readonly content: string,
-        public readonly timestamp: Date = new Date()
+        public readonly timestamp: Date = new Date(),
     ) {}
 }
 

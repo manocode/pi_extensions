@@ -27,7 +27,7 @@ Contains the concrete implementations of domain interfaces.
 
 ### 4. Extension Entry Point (`src/index.ts`)
 Wires everything together and registers the extension with the Pi harness.
-- **Tools:** Registers `subagent_call` and `list_subagents`.
+- **Tools:** Registers `subagent` and `list_subagents`.
 - **Slash Commands:** Dynamically registers `/subagent:<handle>` commands based on available sub-agents.
 - **Input Handling:** Intercepts `/subagent:` mentions in the input stream.
 - **UI:** Registers a custom message renderer for sub-agent responses.
@@ -41,7 +41,7 @@ Wires everything together and registers the extension with the Pi harness.
 - **Pi Integration:** Update `src/index.ts` if new tools, commands, or UI elements are needed.
 
 ### Testing
-- The package currently has a placeholder for tests. When adding tests, ensure you mock the `ExtensionAPI` and filesystem interactions.
+- Tests live in `tests/` and use Vitest. Unit tests resolve `@pi-extensions/*` to package source via the root `vitest.config.ts`.
 
 ## Key Constraints
 - **Dependency Management:** Avoid adding heavy dependencies to the domain or application layers.

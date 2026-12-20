@@ -1,55 +1,51 @@
-import { describe, it, expect, vi } from 'vitest';
-import { toolRegistry, Tool } from '@pi-extensions/tools';
-import { DefaultPlanner } from '@pi-extensions/planning';
-import { SimpleIdentityManager } from '@pi-extensions/identity';
-import { telemetryClient } from '@pi-extensions/observability';
-import { DefaultEvaluator } from '@pi-extensions/evaluation';
-import { globalEventBus } from '@pi-extensions/core';
+import { ExactMatchEvaluator } from '@pi-extensions/evaluation';
+import { DefaultIdentityManager } from '@pi-extensions/identity';
+import { DefaultTelemetryClient } from '@pi-extensions/observability';
+import { TemplatePlanner } from '@pi-extensions/planning';
+import { DefaultToolRegistry, type Tool } from '@pi-extensions/tools';
+import { Type } from 'typebox';
+import { describe, expect, it } from 'vitest';
 
-describe('Layered Architecture Integration', () => {
-  it('should integrate all layers for a simple task', async () => {
-    // 1. Setup Identity
-    const identityManager = new SimpleIdentityManager();
-    const agentId = 'test-agent';
-    identityManager.assignRole(agentId, 'admin');
-    
-    expect(identityManager.hasPermission(agentId, 'tool:execute')).toBe(true);
+describe('Layered architecture integration', () => {
+    it('integrates tools, identity, planning, telemetry, and evaluation', async () => {
+        const identityManager = new DefaultIdentityManager();
+        identityManager.registerIdentity({
+            id: 'test-agent',
+            name: 'Test Agent',
+            roles: [],
+            attributes: {},
+        });
+        identityManager.assignRole('test-agent', 'admin');
+        expect(identityManager.hasPermission('test-agent', 'tool:execute')).toBe(true);
 
-    // 2. Setup Tool
-    const mockTool: Tool = {
-      id: 'weather-tool',
-      name: 'weather-tool',
-      description: 'Gets weather',
-      schema: {},
-      execute: async (args) => ({ success: true, data: 'Sunny' }),
-    };
-    toolRegistry.register(mockTool);
-    
-    const tool = toolRegistry.getTool('weather-tool');
-    expect(tool).toBe(mockTool);
+        const toolRegistry = new DefaultToolRegistry();
+        const sumTool: Tool<{ a: number; b: number }, number> = {
+            name: 'sum',
+            description: 'Sums two numbers',
+            inputSchema: Type.Object({ a: Type.Number(), b: Type.Number() }),
+            execute: async ({ a, b }) => a + b,
+        };
+        toolRegistry.register(sumTool);
 
-    // 3. Setup Planning
-    const planner = new DefaultPlanner();
-    const plan = await planner.plan('Check weather');
-    expect(plan.goal).toBe('Check weather');
-    expect(plan.steps.length).toBeGreaterThan(0);
+        expect(toolRegistry.getTool('sum')).toBe(sumTool);
+        await expect(toolRegistry.executeTool('sum', { a: 1, b: 2 })).resolves.toBe(3);
+        await expect(toolRegistry.executeTool('sum', { a: '1', b: 2 })).rejects.toThrow(
+            "Invalid arguments for tool 'sum'",
+        );
 
-    // 4. Setup Observability
-    const span = telemetryClient.startSpan('integration-test', 'trace-123');
-    span.setAttribute('test', 'true');
-    
-    let eventReceived = false;
-    globalEventBus.subscribe('telemetry:span_completed', () => {
-      eventReceived = true;
+        const planner = new TemplatePlanner();
+        const plan = await planner.createPlan('Check weather');
+        expect(plan.goal).toBe('Check weather');
+        expect(plan.steps.length).toBeGreaterThan(0);
+
+        const telemetry = new DefaultTelemetryClient();
+        const span = telemetry.startSpan('integration-test', { attributes: { test: 'true' } });
+        expect(span.id).toBeTruthy();
+        telemetry.endSpan(span);
+
+        const evaluator = new ExactMatchEvaluator();
+        const evaluation = await evaluator.evaluate('Sunny', 'Sunny');
+        expect(evaluation.passed).toBe(true);
+        expect(evaluation.score).toBe(1.0);
     });
-    
-    telemetryClient.endSpan(span);
-    // Note: telemetryClient.endSpan calls recordSpan which emits to globalEventBus
-    expect(eventReceived).toBe(true);
-
-    // 5. Setup Evaluation
-    const evaluator = new DefaultEvaluator();
-    const evalResult = await evaluator.evaluate('Check weather', 'Sunny', 'Sunny');
-    expect(evalResult.score).toBe(1.0);
-  });
 });

@@ -1,31 +1,40 @@
-import { IMemoryRepository } from '../../domain/repositories/memory-repository.interface.js';
-import { MemoryEntry, MemoryType, SemanticMemory, EpisodicMemory } from '../../domain/entities/memory-entry.js';
-import { MemoryCreateDto, MemoryReadDto, MemoryListDto } from '../dto/memory-dto.js';
-import { TelemetryClient } from "@pi-extensions/observability";
+import type { TelemetryClient } from '@pi-extensions/observability';
+import {
+    EpisodicMemory,
+    type MemoryEntry,
+    type MemoryType,
+    SemanticMemory,
+} from '../../domain/entities/memory-entry.js';
+import type { MemoryRepository } from '../../domain/repositories/memory-repository.js';
+import type { MemoryCreateDto, MemoryListDto, MemoryReadDto } from '../dto/memory-dto.js';
 
 /**
  * Service for managing semantic and episodic memories.
  */
 export class MemoryService {
-    private readonly repository: IMemoryRepository;
+    private readonly repository: MemoryRepository;
 
-    constructor(repository: IMemoryRepository, private readonly telemetry?: TelemetryClient) {
+    constructor(
+        repository: MemoryRepository,
+        private readonly telemetry?: TelemetryClient,
+    ) {
         this.repository = repository;
     }
 
     async saveMemory(type: MemoryType, dto: MemoryCreateDto): Promise<MemoryEntry> {
         const span = this.telemetry?.startSpan(`memory:save:${type}`, { attributes: { name: dto.name } });
         try {
-            if (!dto || !dto.name || !dto.content) {
+            if (!dto?.name || !dto?.content) {
                 throw new Error('Invalid memory DTO: name and content are required.');
             }
-            const entry = type === 'semantic'
-                ? new SemanticMemory(dto.name, dto.description || '', dto.content)
-                : new EpisodicMemory(dto.name, dto.description || '', dto.content);
+            const entry =
+                type === 'semantic'
+                    ? new SemanticMemory(dto.name, dto.description || '', dto.content)
+                    : new EpisodicMemory(dto.name, dto.description || '', dto.content);
             await this.repository.save(type, entry);
             return entry;
         } finally {
-            this.telemetry?.endSpan(span!);
+            if (span) this.telemetry?.endSpan(span);
         }
     }
 
@@ -33,16 +42,15 @@ export class MemoryService {
         const span = this.telemetry?.startSpan(`memory:get:${type}`, { attributes: { name } });
         try {
             const entry = await this.repository.getByName(type, name);
-            if (!entry)
-                return null;
+            if (!entry) return null;
             return {
                 name: entry.name,
                 description: entry.description,
                 content: entry.content,
-                timestamp: entry.timestamp
+                timestamp: entry.timestamp,
             };
         } finally {
-            this.telemetry?.endSpan(span!);
+            if (span) this.telemetry?.endSpan(span);
         }
     }
 
@@ -50,13 +58,13 @@ export class MemoryService {
         const span = this.telemetry?.startSpan(`memory:list:${type}`);
         try {
             const entries = await this.repository.listAll(type);
-            return entries.map(entry => ({
+            return entries.map((entry) => ({
                 name: entry.name,
                 description: entry.description,
-                timestamp: entry.timestamp
+                timestamp: entry.timestamp,
             }));
         } finally {
-            this.telemetry?.endSpan(span!);
+            if (span) this.telemetry?.endSpan(span);
         }
     }
 
@@ -65,7 +73,7 @@ export class MemoryService {
         try {
             await this.repository.delete(type, name);
         } finally {
-            this.telemetry?.endSpan(span!);
+            if (span) this.telemetry?.endSpan(span);
         }
     }
 }

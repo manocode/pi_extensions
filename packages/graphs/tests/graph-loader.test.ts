@@ -1,82 +1,112 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import * as yaml from 'js-yaml';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GraphLoader } from '../src/application/graph-loader.js';
 
 describe('GraphLoader', () => {
-  const testRootDir = path.join(process.cwd(), 'tests/fixtures');
-  const loader = new GraphLoader(testRootDir);
+    const testRootDir = path.join(process.cwd(), 'tests', 'fixtures');
+    const loader = new GraphLoader(testRootDir);
 
-  beforeEach(() => {
-    if (!fs.existsSync(testRootDir)) {
-      fs.mkdirSync(testRootDir, { recursive: true });
+    beforeEach(() => {
+        fs.mkdirSync(testRootDir, { recursive: true });
+    });
+
+    afterEach(() => {
+        fs.rmSync(testRootDir, { recursive: true, force: true });
+    });
+
+    function writeGraph(graphName: string, definition: unknown): void {
+        const graphDir = path.join(testRootDir, '.pi', 'graphs', graphName);
+        fs.mkdirSync(graphDir, { recursive: true });
+        fs.writeFileSync(path.join(graphDir, 'GRAPH.yaml'), yaml.dump(definition));
     }
-  });
 
-  afterEach(() => {
-    fs.rmSync(testRootDir, { recursive: true, force: true });
-  });
+    it('loads a valid graph definition', async () => {
+        writeGraph('valid-graph', {
+            name: 'Valid Graph',
+            initialNode: 'start',
+            nodes: [{ id: 'start', type: 'output', config: { output: { message: 'done' } } }],
+            edges: [],
+        });
 
-  it('should load a valid graph definition', async () => {
-    const graphName = 'valid-graph';
-    const graphDir = path.join(testRootDir, '.pi', 'graphs', graphName);
-    fs.mkdirSync(graphDir, { recursive: true });
-    
-    const definition = {
-      name: 'Valid Graph',
-      initialNode: 'start',
-      nodes: [
-        { id: 'start', type: 'output', config: { output: { message: 'done' } } }
-      ],
-      edges: []
-    };
-    
-    const yaml = require('js-yaml');
-    fs.writeFileSync(path.join(graphDir, 'GRAPH.yaml'), yaml.dump(definition));
+        const result = await loader.loadGraph('valid-graph');
+        expect(result.name).toBe('Valid Graph');
+        expect(result.initialNode).toBe('start');
+    });
 
-    const result = await loader.loadGraph(graphName);
-    expect(result.name).toBe('Valid Graph');
-    expect(result.initialNode).toBe('start');
-  });
+    it('throws if the graph file is missing', async () => {
+        await expect(loader.loadGraph('missing-graph')).rejects.toThrow("Graph definition 'missing-graph' not found.");
+    });
 
-  it('should throw error if graph file is missing', async () => {
-    await expect(loader.loadGraph('missing-graph')).rejects.toThrow('Graph definition not found');
-  });
+    it('throws if initialNode is missing from the nodes list', async () => {
+        writeGraph('invalid-initial-node', {
+            name: 'Invalid Initial Node Graph',
+            initialNode: 'non-existent',
+            nodes: [{ id: 'start', type: 'output', config: { output: { message: 'done' } } }],
+            edges: [],
+        });
 
-  it('should throw error if initialNode is missing from nodes list', async () => {
-    const graphName = 'invalid-initial-node';
-    const graphDir = path.join(testRootDir, '.pi', 'graphs', graphName);
-    fs.mkdirSync(graphDir, { recursive: true });
-    
-    const definition = {
-      name: 'Invalid Initial Node Graph',
-      initialNode: 'non-existent',
-      nodes: [
-        { id: 'start', type: 'output', config: { output: { message: 'done' } } }
-      ],
-      edges: []
-    };
-    
-    const yaml = require('js-yaml');
-    fs.writeFileSync(path.join(graphDir, 'GRAPH.yaml'), yaml.dump(definition));
+        await expect(loader.loadGraph('invalid-initial-node')).rejects.toThrow(
+            "Initial node 'non-existent' not found in nodes list.",
+        );
+    });
 
-    await expect(loader.loadGraph(graphName)).rejects.toThrow('Initial node non-existent not found in nodes list');
-  });
+    it('throws if name is missing', async () => {
+        writeGraph('no-name', {
+            initialNode: 'start',
+            nodes: [{ id: 'start', type: 'output', config: { output: { message: 'done' } } }],
+            edges: [],
+        });
 
-  it('should throw error if name is missing', async () => {
-    const graphName = 'no-name';
-    const graphDir = path.join(testRootDir, '.pi', 'graphs', graphName);
-    fs.mkdirSync(graphDir, { recursive: true });
-    
-    const definition = {
-      initialNode: 'start',
-      nodes: [{ id: 'start', type: 'output', config: { output: { message: 'done' } } }],
-      edges: []
-    };
-    
-    const yaml = require('js-yaml');
-    fs.writeFileSync(path.join(graphDir, 'GRAPH.yaml'), yaml.dump(definition));
+        await expect(loader.loadGraph('no-name')).rejects.toThrow('Graph definition must have a name.');
+    });
 
-    await expect(loader.loadGraph(graphName)).rejects.toThrow('Graph definition must have a name');
-  });
+    it('throws on duplicate node ids', async () => {
+        writeGraph('duplicate-node', {
+            name: 'Duplicate Node',
+            initialNode: 'start',
+            nodes: [
+                { id: 'start', type: 'output', config: { output: { message: 'one' } } },
+                { id: 'start', type: 'output', config: { output: { message: 'two' } } },
+            ],
+            edges: [],
+        });
+
+        await expect(loader.loadGraph('duplicate-node')).rejects.toThrow("Duplicate graph node id 'start'.");
+    });
+
+    it('throws if no output node is reachable', async () => {
+        writeGraph('no-output', {
+            name: 'No Output',
+            initialNode: 'start',
+            nodes: [
+                {
+                    id: 'start',
+                    type: 'subagent',
+                    config: { subagent: { agentName: 'coder', prompt: 'do work' } },
+                },
+            ],
+            edges: [],
+        });
+
+        await expect(loader.loadGraph('no-output')).rejects.toThrow('Graph must contain a reachable output node.');
+    });
+
+    it('throws if an edge references an unknown node', async () => {
+        writeGraph('unknown-edge', {
+            name: 'Unknown Edge',
+            initialNode: 'start',
+            nodes: [{ id: 'start', type: 'output', config: { output: { message: 'done' } } }],
+            edges: [{ from: 'start', to: 'missing' }],
+        });
+
+        await expect(loader.loadGraph('unknown-edge')).rejects.toThrow(
+            "Graph edge references unknown target node 'missing'.",
+        );
+    });
+
+    it.each(['..', '../etc', 'a/b', 'a\\b', '.hidden', ''])('rejects unsafe graph name %j', async (name) => {
+        await expect(loader.loadGraph(name)).rejects.toThrow('Invalid graph name');
+    });
 });
