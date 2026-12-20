@@ -1,0 +1,50 @@
+{
+  "name": "@pi-extensions/workflows",
+  "version": "0.1.0",
+  "description": "Workflow orchestration for Pi agents",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "keywords": [
+    "pi-package",
+    "workflows",
+    "orchestration"
+  ],
+  "pi": {
+    "extensions": [
+      "./src/index.ts"
+    ]
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "test": "vitest run tests"
+  },
+  "dependencies": {
+    "@earendil-works/pi-coding-agent": "^1.10.0",
+    "@pi-extensions/evaluation": "*",
+    "@pi-extensions/observability": "*",
+    "@pi-extensions/settings": "*",
+    "@pi-extensions/planning": "*",
+    "@pi-extensions/agents": "*",
+    "js-yaml": "^4.1.0",
+    "typebox": "^1.4.9"
+  },
+  "devDependencies": {
+    "@types/js-yaml": "^4.0.0"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/manocode/pi_extensions.git",
+    "directory": "packages/workflows"
+  }
+}

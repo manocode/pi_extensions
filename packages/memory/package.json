@@ -1,0 +1,37 @@
+{
+  "name": "@pi-extensions/memory",
+  "version": "0.1.0",
+  "description": "Memory extension for Pi, providing tools for persisting and retrieving semantic and episodic memories.",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -b",
+    "test": "vitest run tests"
+  },
+  "dependencies": {
+    "@earendil-works/pi-coding-agent": "^1.10.0",
+    "@pi-extensions/observability": "*",
+    "@pi-extensions/settings": "*",
+    "js-yaml": "^4.1.0",
+    "typebox": "^1.4.9"
+  },
+  "devDependencies": {
+    "@types/js-yaml": "^4.0.0"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/manocode/pi_extensions.git",
+    "directory": "packages/memory"
+  }
+}

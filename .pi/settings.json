@@ -1,0 +1,19 @@
+{
+  "lastChangelogVersion": "0.84.3",
+  "defaultProvider": "ollama-cloud",
+  "defaultModel": "deepseek-v4.1-flash",
+  "images": {
+    "blockImages": true
+  },
+  "enableInstallTelemetry": false,
+  "extensions": [
+	  "../packages/agents/dist/index.js",
+    "../packages/workflows/dist/index.js",
+    "../packages/graphs/dist/index.js",
+    "../packages/memory/dist/index.js"
+  ],
+  "piExtensions": {
+    "location": "Global"
+  },
+  "defaultThinkingLevel": "medium"  
+}

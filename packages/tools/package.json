@@ -1,0 +1,30 @@
+{
+  "name": "@pi-extensions/tools",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -b",
+    "test": "vitest run tests"
+  },
+  "dependencies": {
+    "@pi-extensions/identity": "*",
+    "typebox": "^1.4.9"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/manocode/pi_extensions.git",
+    "directory": "packages/tools"
+  }
+}

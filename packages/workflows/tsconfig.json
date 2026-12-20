@@ -1,0 +1,16 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "rootDir": "src",
+    "inlineSourceMap": false
+  },
+  "include": ["src/**/*"],
+  "references": [
+        { "path": "../settings" },
+    { "path": "../observability" },
+    { "path": "../agents" },
+    { "path": "../planning" },
+    { "path": "../evaluation" }
+  ]
+}

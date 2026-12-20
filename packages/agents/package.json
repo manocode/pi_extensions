@@ -1,0 +1,51 @@
+{
+  "name": "@pi-extensions/agents",
+  "version": "0.1.0",
+  "description": "Pi extension for managing and calling specialized agents",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "keywords": [
+    "pi-package"
+  ],
+  "pi": {
+    "extensions": [
+      "./src/index.ts"
+    ]
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "test": "vitest run tests"
+  },
+  "dependencies": {
+    "@earendil-works/pi-ai": "^1.10.0",
+    "@earendil-works/pi-coding-agent": "^1.10.0",
+    "@earendil-works/pi-tui": "^1.10.0",
+    "@pi-extensions/identity": "*",
+    "@pi-extensions/memory": "*",
+    "@pi-extensions/observability": "*",
+    "@pi-extensions/settings": "*",
+    "@pi-extensions/planning": "*",
+    "@pi-extensions/tools": "*",
+    "js-yaml": "^4.1.0",
+    "typebox": "^1.4.9"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "devDependencies": {
+    "@types/js-yaml": "^4.0.0"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/manocode/pi_extensions.git",
+    "directory": "packages/agents"
+  }
+}

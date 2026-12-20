@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    "rootDir": "./src"
+  },
+  "include": ["src/**/*"],
+  "references": [
+        { "path": "../settings" },
+    { "path": "../observability" },
+    { "path": "../planning" },
+    { "path": "../agents" },
+    { "path": "../workflows" }
+  ]
+}
