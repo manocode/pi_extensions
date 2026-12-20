@@ -11,6 +11,7 @@
   "dependencies": {
     "@earendil-works/pi-coding-agent": "^1.10.0",
     "@pi-extensions/observability": "*",
+    "@pi-extensions/settings": "*",
     "js-yaml": "^4.1.0",
     "typebox": "^1.4.9"
   },

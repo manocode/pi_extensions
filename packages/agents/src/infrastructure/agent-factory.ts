@@ -1,18 +1,20 @@
-import { join } from 'node:path';
 import { DefaultIdentityManager } from '@pi-extensions/identity';
 import { DefaultTelemetryClient } from '@pi-extensions/observability';
+import { loadExtensionLayout } from '@pi-extensions/settings';
 import { DefaultToolRegistry } from '@pi-extensions/tools';
 import { AgentService } from '../application/agent-service.js';
 import { type AgentServiceConfig, type AgentServiceContext, DEFAULT_AGENT_CONFIG } from '../domain/config.js';
-import { findProjectRoot } from '../utils.js';
 import { FileAgentRepository } from './file-agent-repo.js';
+import { LayeredAgentRepository } from './layered-agent-repo.js';
 import { PiAgentExecutor } from './pi-agent-executor.js';
 
 // Initializes and configures an AgentService with the provided context.
 export function createAgentService(ctx: AgentServiceContext) {
     const cwd = ctx.cwd || process.cwd();
-    const projectRoot = findProjectRoot(cwd) || cwd;
-    const repo = new FileAgentRepository(join(projectRoot, '.pi', 'agents'));
+    const layout = ctx.layout ?? loadExtensionLayout({ cwd });
+    const agentsDirs = layout.dirs('agents');
+    const repositories = agentsDirs.map((dir) => new FileAgentRepository(dir));
+    const repo = repositories.length === 1 ? repositories[0] : new LayeredAgentRepository(repositories);
 
     const telemetry = ctx.telemetry ?? new DefaultTelemetryClient();
     const tools = ctx.tools ?? new DefaultToolRegistry();
@@ -51,6 +53,7 @@ export function createAgentService(ctx: AgentServiceContext) {
         resolveModel,
         identityId,
         config.executionTimeoutMs,
+        { readDirs: agentsDirs, writeDir: layout.writeDir('agents') },
     );
     return new AgentService(repo, executor, telemetry, config);
 }

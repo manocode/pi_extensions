@@ -2,9 +2,9 @@
 
 A TypeScript monorepo of extensions for the [Pi](https://github.com/earendil-works/pi) coding agent.
 
-It ships four installable extensions — **agents**, **workflows**, **graphs**, and **memory** — plus six supporting libraries they are built on: **observability**, **identity**, **tools**, **planning**, **evaluation**, and **connectors**.
+It ships four installable extensions — **agents**, **workflows**, **graphs**, and **memory** — plus seven supporting libraries they are built on: **observability**, **identity**, **tools**, **planning**, **evaluation**, **connectors**, and **settings**.
 
-> **Status:** pre-1.0. Unit and integration tests pass (86 tests across 19 files), but a live host smoke test with a real model is still outstanding. Several components are deliberately simple reference implementations — see [Known Gaps](#known-gaps).
+> **Status:** pre-1.0. Unit and integration tests pass (118 tests across 24 files), but a live host smoke test with a real model is still outstanding. Several components are deliberately simple reference implementations — see [Known Gaps](#known-gaps).
 
 ## Requirements
 
@@ -50,6 +50,7 @@ Launch Pi from this directory and the extensions register their tools, commands,
 | `@pi-extensions/planning` | library | `Planner` contract and a fixed-template `TemplatePlanner` |
 | `@pi-extensions/evaluation` | library | `Evaluator` contract and an `ExactMatchEvaluator` |
 | `@pi-extensions/connectors` | library | `BaseConnector` contract, registry, and a reference HTTP connector |
+| `@pi-extensions/settings` | library | Resolves the resource layout from the `piExtensions` block of `.pi/settings.json` |
 
 Each package has its own `README.md` with API details and its own `AGENTS.md` with agent-facing working rules.
 
@@ -62,6 +63,7 @@ packages/
   evaluation/       Evaluator contract                     (no internal deps)
   planning/         Planner contract                       (no internal deps)
   connectors/       Connector contract                     (no internal deps)
+  settings/         Storage-layout resolution              (no internal deps)
   tools/            Tool registry                          -> identity
   memory/           Memory service + Pi tools              -> observability
   agents/           Agent service + Pi extension           -> observability, memory, tools, identity, planning
@@ -89,6 +91,27 @@ The four extensions read definitions from `.pi/`:
 ```
 
 Agent memory is deliberately scoped per agent, so one agent's accumulated knowledge does not leak into another's prompt.
+
+### Where resources live
+
+`@pi-extensions/settings` decides which directories are read and written. By default every resource stays inside the project:
+
+| Setting | Reads from | Writes to |
+| --- | --- | --- |
+| absent or `"Project"` | `<project>/.pi/<kind>` | `<project>/.pi/<kind>` |
+| `"Global"` | `<project>/.pi/<kind>`, then `~/.pi/extensions/<kind>` | `~/.pi/extensions/<kind>` |
+
+```json
+{
+  "piExtensions": { "location": "Global" }
+}
+```
+
+`location` is read from the project's `.pi/settings.json` and accepts `Project` or `Global` in any casing. The project block overrides the user-level `<agent-dir>/settings.json` (`~/.pi/agent/settings.json` unless `PI_CODING_AGENT_DIR` says otherwise), so `Global` can be enabled once for every repository while a single project can still opt out. A project resource overrides a global one with the same name, so a repository can pin one agent while inheriting the rest, and new resources — saved memories, generated skills — land in the shared directory. Memory searches the write scope first so a freshly saved entry is never shadowed.
+
+The project root is the nearest ancestor of the working directory that contains a `.pi` directory. A missing settings file means `Project`; an unparsable or invalid one is reported on stderr and also falls back to `Project`, so a typo cannot stop the extensions from loading.
+
+Library consumers can call `loadExtensionLayout()` themselves and pass the result as `layout` to `createAgentService`, `WorkflowEngine`, and `createMemoryTools`.
 
 ### Agent
 
@@ -204,6 +227,7 @@ Scope any command to a single package with the workspace flag, for example `npm 
 - Telemetry defaults to a no-op sink. Use `ConsoleTelemetrySink` for local debugging.
 - `TemplatePlanner`, `ExactMatchEvaluator`, and `SampleHttpConnector` are intentionally simple reference implementations, not production strategies.
 - Identity roles are in memory only; there is no persistence layer and no host-specific user-to-identity mapping.
+- `piExtensions.location` is understood by this suite only; the host ignores the key.
 - `.pi/graphs/` has no committed example, and `apps/` is empty — both are placeholders.
 - A live smoke test with a real model, real agent calls, and real workflow/graph execution is still required before release.
 

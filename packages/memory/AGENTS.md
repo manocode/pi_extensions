@@ -14,9 +14,12 @@ src/
   domain/repositories/memory-repository.ts   MemoryRepository
   application/dto/memory-dto.ts               MemoryCreateDto, MemoryReadDto, MemoryListDto
   application/services/memory.service.ts     MemoryService
-  infrastructure/persistence/fs-memory-repository.ts   FileSystemMemoryRepository
+  infrastructure/persistence/fs-memory-repository.ts        FileSystemMemoryRepository (one scope)
+  infrastructure/persistence/layered-memory-repository.ts    LayeredMemoryRepository (read layers + one write layer)
   index.ts                                   extension entrypoint + named exports
-tests/fs-memory-repository.test.ts
+tests/
+  fs-memory-repository.test.ts
+  layered-memory-repository.test.ts
 ```
 
 ## Commands
@@ -26,7 +29,7 @@ npm run build -w @pi-extensions/memory
 npx vitest run packages/memory
 ```
 
-Dependencies: `@earendil-works/pi-coding-agent`, `@pi-extensions/observability`, `js-yaml`, `typebox`.
+Dependencies: `@earendil-works/pi-coding-agent`, `@pi-extensions/{observability,settings}`, `js-yaml`, `typebox`.
 
 ## Invariants — these are load-bearing
 
@@ -34,8 +37,9 @@ Dependencies: `@earendil-works/pi-coding-agent`, `@pi-extensions/observability`,
 2. **Per-file write queue.** `writeQueues` serializes concurrent saves to the same path because the Windows fallback (`rm` then `rename`) races if two writers overlap. There is a test that fires eight concurrent saves of the same name; keep it passing.
 3. **`sanitizeName` is a security boundary.** It strips path separators and traversal sequences and rejects `''`, `'.'`, `'..'`. Never construct a file path from a raw user-supplied name.
 4. **Frontmatter parsing is non-greedy and anchored.** `/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/` matches only the leading block, so content containing `---` round-trips. There is a test for exactly this.
-5. **Missing entries return `null` / no-op.** `getByName` → `null`; `delete` → resolves. Only real I/O errors (anything other than `ENOENT`) propagate.
-6. **Tool schemas are TypeBox objects, not prose.** The four `Type.Object` definitions are the runtime contract for the harness.
+5. **Layering never invents paths.** `createMemoryTools({ readBaseDirs, writeBaseDir })` wraps every scope in `FileSystemMemoryRepository` inside `LayeredMemoryRepository`. It writes only to `writeBaseDir`, searches the write scope first (so a fresh save is never shadowed), merges `listAll` by name, and deletes from every layer. Scope directories come from `ExtensionLayout`; do not recompute `<cwd>/.pi` in this package.
+6. **Missing entries return `null` / no-op.** `getByName` → `null`; `delete` → resolves. Only real I/O errors (anything other than `ENOENT`) propagate.
+7. **Tool schemas are TypeBox objects, not prose.** The four `Type.Object` definitions are the runtime contract for the harness.
 
 ## Rules
 

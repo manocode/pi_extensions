@@ -1,0 +1,28 @@
+{
+  "name": "@pi-extensions/settings",
+  "version": "0.1.0",
+  "description": "Resolves where pi-extensions stores agents, workflows, graphs, and memory from the piExtensions block of .pi/settings.json.",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -b",
+    "test": "vitest run tests"
+  },
+  "dependencies": {},
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/manocode/pi_extensions.git",
+    "directory": "packages/settings"
+  }
+}

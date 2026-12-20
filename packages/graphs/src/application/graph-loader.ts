@@ -1,4 +1,5 @@
 import * as fs from 'node:fs';
+import { join } from 'node:path';
 import { assertResourceName, resolveWithin } from '@pi-extensions/agents';
 import * as yaml from 'js-yaml';
 import type { GraphDefinition, GraphNode, NodeType } from '../domain/types.js';
@@ -6,10 +7,10 @@ import type { GraphDefinition, GraphNode, NodeType } from '../domain/types.js';
 const NODE_TYPES: readonly NodeType[] = ['agent', 'workflow', 'condition', 'output'];
 
 /**
- * Loads and validates graph definitions from the filesystem.
+ * Loads and validates graph definitions from one or more graph directories, highest precedence first.
  */
 export class GraphLoader {
-    constructor(private readonly rootDir: string = process.cwd()) {}
+    constructor(private readonly graphDirs: readonly string[] = [join(process.cwd(), '.pi', 'graphs')]) {}
 
     /**
      * Loads a graph definition by name.
@@ -17,17 +18,23 @@ export class GraphLoader {
      */
     async loadGraph(graphName: string): Promise<GraphDefinition> {
         assertResourceName(graphName, 'graph');
-        const graphPath = resolveWithin(this.rootDir, '.pi', 'graphs', graphName, 'GRAPH.yaml');
-
-        if (!fs.existsSync(graphPath)) {
-            throw new Error(`Graph definition '${graphName}' not found.`);
-        }
+        const graphPath = this.resolveGraphFile(graphName);
 
         const fileContents = fs.readFileSync(graphPath, 'utf8');
         const parsed: unknown = yaml.load(fileContents);
         this.validate(parsed, graphName);
 
         return parsed;
+    }
+
+    // Returns the first matching GRAPH.yaml across the configured directories.
+    private resolveGraphFile(graphName: string): string {
+        for (const graphDir of this.graphDirs) {
+            const graphPath = resolveWithin(graphDir, graphName, 'GRAPH.yaml');
+            if (fs.existsSync(graphPath)) return graphPath;
+        }
+
+        throw new Error(`Graph definition '${graphName}' not found. Searched: ${this.graphDirs.join(', ')}.`);
     }
 
     private validate(definition: unknown, graphName: string): asserts definition is GraphDefinition {

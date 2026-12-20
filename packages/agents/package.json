@@ -23,6 +23,7 @@
     "@pi-extensions/identity": "*",
     "@pi-extensions/memory": "*",
     "@pi-extensions/observability": "*",
+    "@pi-extensions/settings": "*",
     "@pi-extensions/planning": "*",
     "@pi-extensions/tools": "*",
     "js-yaml": "^4.1.0",

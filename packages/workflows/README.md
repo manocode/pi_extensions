@@ -99,7 +99,7 @@ const result = await engine.execute(
 
 | Method | Behaviour |
 | --- | --- |
-| `loadWorkflow(name)` | Validates the name, resolves `<root>/.pi/workflows/<name>/WORKFLOW.yaml`, parses and validates it. |
+| `loadWorkflow(name)` | Validates the name, then reads `<dir>/<name>/WORKFLOW.yaml` from the first directory of the layout that has it (project first, then `~/.pi/extensions/workflows` in `Global` mode), and validates it. |
 | `execute(name, input, onUpdate?, onProgress?)` | Runs every top-level step in order and returns the **last top-level step's** output. Returns the fallback string `Workflow completed with no output.` when that step produced nothing. |
 | `executeDynamic(goal, agentType, onUpdate?)` | Uses the injected `Planner` to derive steps, then runs one agent call per step. Throws if the plan has no steps. |
 

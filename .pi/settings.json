@@ -12,5 +12,8 @@
     "../packages/graphs/dist/index.js",
     "../packages/memory/dist/index.js"
   ],
-  "defaultThinkingLevel": "medium"
+  "piExtensions": {
+    "location": "Global"
+  },
+  "defaultThinkingLevel": "medium"  
 }

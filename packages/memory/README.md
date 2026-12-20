@@ -38,7 +38,7 @@ Unlike `agents`, `workflows`, and `graphs`, this package's `package.json` has no
 <rootDir>/memory/episodic/<sanitized-name>.md
 ```
 
-`rootDir` defaults to `<cwd>/.pi`, so a host-level memory lands in `.pi/memory/semantic/…`. `@pi-extensions/agents` passes a per-agent root, so each agent keeps private memory under `.pi/agents/<agentName>/memory/…`.
+`rootDir` defaults to what `loadExtensionLayout()` resolves: `<project>/.pi`, or both `<project>/.pi` and `~/.pi/extensions` when `piExtensions.location` is `Global`. A host-level memory therefore lands in `.pi/memory/semantic/…` (or `~/.pi/extensions/memory/semantic/…`). `@pi-extensions/agents` passes one root per scope, so each agent keeps private memory under `<agentsDir>/<agentName>/memory/…`.
 
 Each file is YAML frontmatter plus the raw content body:
 
@@ -67,15 +67,16 @@ await service.saveMemory('semantic', {
 await service.listMemories('semantic');   // summaries only
 ```
 
-`createMemoryTools(rootDir)` returns the four Pi tool definitions without registering them, which is how `@pi-extensions/agents` composes memories into an agent's session.
+`createMemoryTools(target)` returns the four Pi tool definitions without registering them, which is how `@pi-extensions/agents` composes memories into an agent's session. `target` is either a single `rootDir` string or `{ readBaseDirs, writeBaseDir }`; the latter wraps the layers in `LayeredMemoryRepository`, which writes to the write scope, searches the write scope first, merges `listAll` by name, and deletes from every layer.
 
 ## API
 
 | Export | Responsibility |
 | --- | --- |
-| default export | Pi extension entrypoint; registers the four tools against `options.rootDir ?? <cwd>/.pi`. |
-| `MemoryExtensionOptions` | `{ rootDir?: string }`. |
-| `createMemoryTools(rootDir)` | Builds the four `defineTool` definitions. |
+| default export | Pi extension entrypoint; registers the four tools against `options.rootDir`, `options.layout`, or the layout resolved from `.pi/settings.json`. |
+| `MemoryExtensionOptions` | `{ rootDir?: string; layout?: ExtensionLayout }`. |
+| `MemoryStorageOptions` | `{ readBaseDirs: readonly string[]; writeBaseDir: string }`. |
+| `createMemoryTools(target)` | Builds the four `defineTool` definitions for a single root or a layered set of scopes. |
 | `MemoryService` | Application service; validates the DTO, picks `SemanticMemory` vs `EpisodicMemory`, wraps each operation in a telemetry span when a `TelemetryClient` is supplied. |
 | `FileSystemMemoryRepository` | Implements `MemoryRepository` with atomic writes. |
 | `SemanticMemory`, `EpisodicMemory`, `MemoryEntry` | Entities; subclasses of `MemoryEntry` carrying `name`, `description`, `content`, `timestamp`. |

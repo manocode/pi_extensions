@@ -5,10 +5,12 @@ import { agentTool, listAgentsTool } from './application/agent-tools.js';
 import { createAgentService } from './infrastructure/agent-factory.js';
 import { agentMessageRenderer } from './infrastructure/agent-message-renderer.js';
 
+export { findProjectRoot } from '@pi-extensions/settings';
 export { AgentService } from './application/agent-service.js';
 export * from './application/planning-agent.js';
 export type { AgentServiceConfig, AgentServiceContext } from './domain/config.js';
-export { assertResourceName, findProjectRoot, resolveWithin } from './utils.js';
+export { LayeredAgentRepository } from './infrastructure/layered-agent-repo.js';
+export { assertResourceName, resolveWithin } from './utils.js';
 export { createAgentService };
 
 // Initializes the agents extension by registering renderers, commands, tools, and input handlers.

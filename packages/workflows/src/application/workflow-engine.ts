@@ -1,14 +1,19 @@
+import { existsSync } from 'node:fs';
 import fs from 'node:fs/promises';
+import { join } from 'node:path';
 import type { AgentService } from '@pi-extensions/agents';
 import * as agents from '@pi-extensions/agents';
 import { assertResourceName, findProjectRoot, resolveWithin } from '@pi-extensions/agents';
 import type { TelemetryClient } from '@pi-extensions/observability';
 import { type Planner, TemplatePlanner } from '@pi-extensions/planning';
+import type { ExtensionLayout } from '@pi-extensions/settings';
 import yaml from 'js-yaml';
 import type { WorkflowContext, WorkflowDefinition, WorkflowStep, WorkflowTUIState } from '../domain/types.js';
 
 export interface WorkflowEngineContext {
     cwd?: string;
+    /** Resolved storage layout. Defaults to the project's `.pi/workflows` directory. */
+    layout?: ExtensionLayout;
 }
 
 // Orchestrates the execution of multi-step workflows defined in YAML, managing state and agent delegation.
@@ -23,12 +28,28 @@ export class WorkflowEngine {
 
     async loadWorkflow(workflowName: string): Promise<WorkflowDefinition> {
         assertResourceName(workflowName, 'workflow');
+        const workflowDirs = this.resolveWorkflowDirs();
+
+        for (const workflowDir of workflowDirs) {
+            const filePath = resolveWithin(workflowDir, workflowName, 'WORKFLOW.yaml');
+            if (!existsSync(filePath)) continue;
+
+            const content = await fs.readFile(filePath, 'utf8');
+            const definition: unknown = yaml.load(content);
+            this.validateWorkflow(definition, workflowName);
+            return definition;
+        }
+
+        throw new Error(`Workflow '${workflowName}' not found. Searched: ${workflowDirs.join(', ')}.`);
+    }
+
+    // Lists the workflow directories to search, highest precedence first.
+    private resolveWorkflowDirs(): readonly string[] {
+        if (this.ctx.layout) {
+            return this.ctx.layout.dirs('workflows');
+        }
         const cwd = findProjectRoot(this.ctx.cwd ?? process.cwd()) ?? this.ctx.cwd ?? process.cwd();
-        const filePath = resolveWithin(cwd, '.pi', 'workflows', workflowName, 'WORKFLOW.yaml');
-        const content = await fs.readFile(filePath, 'utf8');
-        const definition: unknown = yaml.load(content);
-        this.validateWorkflow(definition, workflowName);
-        return definition;
+        return [join(cwd, '.pi', 'workflows')];
     }
 
     async execute(
